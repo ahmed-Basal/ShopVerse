@@ -1,5 +1,6 @@
 export interface BrandModel {
-  _id: string;
+  id?: string;
+  _id?: string;
   name: string;
   slug?: string;
   image?: string;

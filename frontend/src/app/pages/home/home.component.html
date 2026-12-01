@@ -94,8 +94,8 @@
       </div>
 
       <div class="flex gap-4 overflow-x-auto pb-3 pt-1 scrollbar-thin">
-        @for (b of brandsList; track b._id) {
-          <a [routerLink]="['/brands', b._id]"
+        @for (b of brandsList; track (b.id || b._id || $index)) {
+          <a [routerLink]="['/brands', b.id || b._id]"
              class="flex-shrink-0 group flex items-center gap-3 px-4 py-2.5 rounded-xl bg-ocean-800/80 border border-ocean-500/50 hover:border-blue/50 hover:bg-ocean-700/80 transition-all shadow-sm">
             <div class="w-8 h-8 rounded-lg bg-white/90 flex items-center justify-center p-1 overflow-hidden">
               @if (b.image) {

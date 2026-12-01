@@ -88,7 +88,7 @@ export class BrandsManagementComponent implements OnInit {
 
   openEdit(brand: BrandModel): void {
     this.isEditMode = true;
-    this.currentBrandId = brand._id;
+    this.currentBrandId = brand.id || brand._id || '';
     this.selectedFile = null;
     this.imagePreview = brand.image || null;
     this.brandForm.patchValue({ name: brand.name });

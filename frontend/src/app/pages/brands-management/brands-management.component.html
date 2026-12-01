@@ -67,7 +67,7 @@
                   {{ brand.name }}
                 </td>
                 <td class="px-5 py-3 text-ocean-400 font-mono text-[11px]">
-                  {{ brand._id }}
+                  {{ brand.id || brand._id }}
                 </td>
                 <td class="px-5 py-3 text-right space-x-2">
                   <button (click)="openEdit(brand)"
@@ -75,7 +75,7 @@
                           title="Edit">
                     <i class="pi pi-pencil text-xs"></i>
                   </button>
-                  <button (click)="deleteBrand(brand._id)"
+                  <button (click)="deleteBrand(brand.id || brand._id || '')"
                           class="p-1.5 rounded-lg text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-colors cursor-pointer"
                           title="Delete">
                     <i class="pi pi-trash text-xs"></i>

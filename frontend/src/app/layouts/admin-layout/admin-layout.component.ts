@@ -13,7 +13,7 @@ import { UserDataService } from '../../core/service/user-data.service';
 })
 export class AdminLayoutComponent {
   username: string = '';
-  sidebarOpen: boolean = true;
+  sidebarOpen: boolean = typeof window !== 'undefined' ? window.innerWidth >= 768 : true;
 
   constructor(
     private _userData: UserDataService,

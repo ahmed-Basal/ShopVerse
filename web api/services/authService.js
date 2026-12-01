@@ -56,7 +56,7 @@ exports.protect = asyncHandler(async (req, res, next) => {
     );
   }
 
-  const decoded = jwt.verify(token, process.env.JWT_SECRET_KEY);
+  const decoded = jwt.verify(token, process.env.JWT_SECRET_KEY || process.env.JWT_SECRET);
 
   const currentUser = await prisma.user.findUnique({
     where: { id: decoded.userId },

@@ -1,230 +1,197 @@
-# 🛒 Full-Stack E-Commerce & Admin Dashboard Platform
+<div align="center">
 
-A modern, high-performance, full-stack E-Commerce application with an integrated **Customer Storefront** and a powerful **Admin Management Dashboard**. Built with **Angular 17**, **Tailwind CSS**, **Node.js / Express**, **PostgreSQL**, and **Prisma ORM**.
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/shopverse-logo-static.png" />
+  <img src="docs/assets/shopverse-logo-animated.gif" alt="ShopVerse — Full-Stack E-Commerce Platform" width="460" />
+</picture>
 
----
+**A full-stack e-commerce storefront and admin management platform built with Angular 17, Tailwind CSS, Node.js/Express, PostgreSQL, and Prisma ORM.**
 
-## 🚀 Key Highlights & Tech Stack
+[![Angular](https://img.shields.io/badge/Angular-17-DD0031?style=flat-square&logo=angular&logoColor=white)](https://angular.dev/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![Node.js](https://img.shields.io/badge/Node.js-Express-339933?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Prisma_ORM-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://www.prisma.io/)
+[![Playwright](https://img.shields.io/badge/E2E_Tests-Playwright-2EAD33?style=flat-square&logo=playwright&logoColor=white)](https://playwright.dev/)
 
-### 🎨 Frontend
-- **Framework**: [Angular 17](https://angular.dev/) (Standalone Components, Modern `@if`/`@for` Control Flow, Reactive Forms)
-- **Styling**: [Tailwind CSS 3](https://tailwindcss.com/) with a curated Dark Navy / Ocean theme (`ocean-950`, `ocean-900`, `cyan`, `blue`), glassmorphism, and responsive layouts
-- **UI Components & Icons**: [PrimeNG](https://primeng.org/) & [PrimeIcons](https://primefaces.org/primeicons/)
-- **State & HTTP**: Angular Signals, RxJS Observables, HTTP Interceptors for JWT auth & error handling
-- **Image Handling**: Custom image uploader supporting both local file uploads (multipart) and direct CDN image URLs
+<br />
 
-### ⚙️ Backend (Web API)
-- **Runtime & Framework**: [Node.js](https://nodejs.org/) & [Express.js](https://expressjs.com/)
-- **Database & ORM**: [PostgreSQL](https://www.postgresql.org/) with [Prisma ORM](https://www.prisma.io/)
-- **Authentication**: JWT (JSON Web Tokens), `bcryptjs` password hashing, Role-Based Access Control (`user`, `admin`, `manager`)
-- **Payments**: Stripe API integration + Cash on Delivery (COD)
-- **File Uploads**: Multer with `sharp` image processing & thumbnail optimization
-- **Async Tasks & Queues**: BullMQ with Redis support
-- **Logging & Monitoring**: Pino HTTP logging & Prometheus metrics (`prom-client`)
-- **Documentation**: OpenAPI 3.0 specification & Postman collection included
+<img src="docs/screenshots/01-home.png" alt="ShopVerse Storefront Home" width="100%" />
+
+</div>
 
 ---
 
-## ✨ Features Overview
+## Why ShopVerse
 
-### 🛍️ Customer Storefront
-- **Dynamic Home Page**: Hero banners, quick category slider, popular products, and coupon announcements.
-- **Product Catalog**: Multi-attribute filtering (category, brand, price range, ratings, search query).
-- **Product Details**: High-resolution image viewing, live quantity and subtotal pricing reactivity, stock status, and reviews.
-- **Interactive Cart**: Centered responsive layout, bordered image cards, inline quantity +/- adjustments, instant item removal, and subtotal calculation.
-- **Wishlist**: One-click add/remove directly from product cards across Home and Catalog pages.
-- **Checkout & Orders**: Multi-step checkout with address selection, coupon code discount redemption, and order status tracking.
-- **Authentication**: Sign Up, Sign In, Remember Me, Forgot Password, and OTP verification flow.
-
-### ⚡ Admin Dashboard (`/dashboard`)
-- **Modern Dark UI**: Fluid sidebar navigation with collapsible toggle, top bar with user profile and quick links.
-- **Overview Analytics**: High-level store metrics, sales stats, and quick shortcuts.
-- **Products Management**: Full CRUD, multiple image uploads, discount pricing, stock management, and search.
-- **Categories & Taxonomy**:
-  - Dual view modes: **Grid Cards** & **Table View**.
-  - Category cover banners with live preview.
-  - Nested subcategories display with inline quick-add and delete.
-  - Search filter by category name or slug.
-- **Subcategories & Brands Management**: Dedicated views to organize parent-child taxonomy and brand associations.
-- **Orders Management**: Order status tracking, payment verification, and customer delivery details.
-- **Coupons Management**: Create and manage discount codes, percentage / fixed discounts, and expiration dates.
-- **Users Management**: User directory, role assignment (`user` vs `admin`), and account status.
+ShopVerse gives you a complete, ready-to-run commerce stack in a single repository: a dark-themed **Customer Storefront** (`frontend/`) and a **Role-Based Admin Dashboard** (`/dashboard`) backed by a **PostgreSQL + Prisma REST API** (`web api/`), complete with Stripe + Cash-on-Delivery checkout, Multer/Sharp image uploads, and end-to-end **Playwright** test coverage.
 
 ---
 
-## 📂 Project Structure
+## Roles & Access Control (RBAC)
+
+ShopVerse enforces role-based access control across both Angular route guards (`authGuard`, `adminGuard`) and Express API middleware (`protect`, `allowedTo`).
+
+| Role | Seeded Demo Account | Storefront Access | Cart, Wishlist, Profile & Orders | Admin Dashboard (`/dashboard`) | API Privileges |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Guest** (Unauthenticated) | — | Full read access (`/home`, `/products`, `/details/:id`, `/categories`, `/brands`) | Redirected to `/login` | Redirected to `/login` | Public `GET` catalog & auth endpoints only |
+| **`user`** (Customer) | `ahmed@gmail.com` / `userpassword123` | Full access | Full access (Cart, Wishlist, Addresses, Checkout, Orders, Reviews) | Blocked (redirected to `/home`) | Customer endpoints + own profile/orders/reviews |
+| **`manager`** (Store Manager) | `manager@gmail.com` / `managerpassword123` | Full access | Full access | Depends on route permissions (`adminGuard` checks `admin` role in frontend) | Catalog & order management endpoints (`admin`, `manager`) |
+| **`admin`** (Administrator) | `admin@gmail.com` / `adminpassword123` | Full access | Full access | **Full access** to all 8 management views (`/dashboard/*`) | Full CRUD across products, taxonomy, orders, users, coupons & API keys |
+
+---
+
+## Visual Tour (Every Screen)
+
+### 1. Customer Storefront (Public)
+
+| Home (`/home`) | All Products (`/products`) |
+| :---: | :---: |
+| <img src="docs/screenshots/01-home.png" alt="Home Page" width="100%" /> | <img src="docs/screenshots/02-products.png" alt="Products Catalog" width="100%" /> |
+
+| Product Details (`/details/:id`) | Categories (`/categories`) |
+| :---: | :---: |
+| <img src="docs/screenshots/03-product-details.png" alt="Product Details" width="100%" /> | <img src="docs/screenshots/04-categories.png" alt="Categories" width="100%" /> |
+
+| Category Detail (`/categories/:id`) | Brands (`/brands`) | Brand Products (`/brands/:id`) |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/05-category-detail.png" alt="Category Detail" width="100%" /> | <img src="docs/screenshots/06-brands.png" alt="Brands" width="100%" /> | <img src="docs/screenshots/07-brand-products.png" alt="Brand Products" width="100%" /> |
+
+---
+
+### 2. Authentication Flows
+
+| Sign In (`/login`) | Sign Up (`/register`) | Forgot Password (`/forgot-password`) |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/08-login.png" alt="Sign In" width="100%" /> | <img src="docs/screenshots/09-register.png" alt="Sign Up" width="100%" /> | <img src="docs/screenshots/10-forgot-password.png" alt="Forgot Password" width="100%" /> |
+
+---
+
+### 3. Authenticated Customer Experience (`user`)
+
+| Shopping Cart (`/cart`) | Wishlist (`/wishlist`) |
+| :---: | :---: |
+| <img src="docs/screenshots/11-cart.png" alt="Shopping Cart" width="100%" /> | <img src="docs/screenshots/12-wishlist.png" alt="Wishlist" width="100%" /> |
+
+| Profile & Addresses (`/profile`) | Orders (`/orders`) |
+| :---: | :---: |
+| <img src="docs/screenshots/13-profile.png" alt="Profile" width="100%" /> | <img src="docs/screenshots/14-orders.png" alt="Orders" width="100%" /> |
+
+---
+
+### 4. Admin Dashboard (`/dashboard` — `admin` role)
+
+| Overview (`/dashboard/home`) | Products Management (`/dashboard/products`) |
+| :---: | :---: |
+| <img src="docs/screenshots/15-admin-overview.png" alt="Admin Overview" width="100%" /> | <img src="docs/screenshots/16-admin-products.png" alt="Admin Products" width="100%" /> |
+
+| Categories (`/dashboard/categories`) | Subcategories (`/dashboard/subcategories`) |
+| :---: | :---: |
+| <img src="docs/screenshots/17-admin-categories.png" alt="Admin Categories" width="100%" /> | <img src="docs/screenshots/18-admin-subcategories.png" alt="Admin Subcategories" width="100%" /> |
+
+| Brands (`/dashboard/brands`) | Orders (`/dashboard/orders`) |
+| :---: | :---: |
+| <img src="docs/screenshots/19-admin-brands.png" alt="Admin Brands" width="100%" /> | <img src="docs/screenshots/20-admin-orders.png" alt="Admin Orders" width="100%" /> |
+
+| Users (`/dashboard/users`) | Coupons (`/dashboard/coupons`) |
+| :---: | :---: |
+| <img src="docs/screenshots/21-admin-users.png" alt="Admin Users" width="100%" /> | <img src="docs/screenshots/22-admin-coupons.png" alt="Admin Coupons" width="100%" /> |
+
+---
+
+### 5. Mobile Responsive (`375x812`)
+
+| Mobile Storefront (`/home`) | Mobile Admin Dashboard (`/dashboard/home`) |
+| :---: | :---: |
+| <img src="docs/screenshots/23-mobile-home.png" alt="Mobile Storefront" width="280" /> | <img src="docs/screenshots/24-mobile-admin.png" alt="Mobile Admin Dashboard" width="280" /> |
+
+---
+
+## Project Structure
 
 ```text
-full-stack/
+ShopVerse-master/
+├── docs/
+│   ├── assets/                   # Animated & static README logo assets + motion spec
+│   └── screenshots/              # Playwright-captured screenshots of every route & role
 ├── frontend/                     # Angular 17 Client Application
-│   ├── src/
-│   │   ├── app/
-│   │   │   ├── components/       # Global navigation, navbar, footer, cart badge
-│   │   │   ├── core/             # Auth guards, HTTP interceptors, services, models
-│   │   │   ├── layouts/          # Storefront layout, Admin layout, Auth layout
-│   │   │   ├── pages/            # Feature pages (Home, Cart, Products, Dashboard, etc.)
-│   │   │   └── shared/           # Reusable UI components (Modals, Uploaders, Cards)
-│   │   ├── assets/               # Static icons, placeholder images
-│   │   └── styles.scss           # Global styles and Tailwind directives
-│   ├── tailwind.config.js        # Custom ocean color palette & theme extensions
+│   ├── e2e/                      # Playwright E2E test suite & screenshot scripts
+│   ├── src/app/
+│   │   ├── components/           # Global navbar, footer, cart badge
+│   │   ├── core/                 # Auth guards, HTTP interceptors, services, models, pipes
+│   │   ├── layouts/              # User layout, Admin layout, Auth layout
+│   │   ├── pages/                # Feature pages (Home, Products, Cart, Dashboard, etc.)
+│   │   └── shared/               # Reusable UI components (Cards, Modals, Uploaders)
 │   └── package.json
-│
 ├── web api/                      # Express REST API Server
-│   ├── config/                   # Database connection and environment loaders
-│   ├── middlewares/              # JWT auth guard, error handler, role verification
-│   ├── models/                   # Legacy models & Mongoose/Prisma schema mappings
-│   ├── prisma/                   # Prisma schema & database migration history
-│   │   └── schema.prisma
-│   ├── routes/                   # Express route definitions (auth, products, cart, etc.)
-│   ├── services/                 # Business logic and database operations
-│   ├── uploads/                  # Uploaded product and category media
-│   ├── utils/                    # Data seeders, validators, API error helpers
-│   ├── server.js                 # Application entry point
-│   ├── apidog_openapi_spec.json  # OpenAPI 3.0 API Documentation
-│   └── package.json
-│
-├── package.json                  # Root runner script for simultaneous execution
-└── README.md
+│   ├── config/                   # Prisma client, database & Redis config
+│   ├── middlewares/              # JWT auth guard, error handler, upload middleware
+│   ├── prisma/                   # Prisma schema & migrations
+│   ├── routes/                   # Express route definitions
+│   ├── services/                 # Business logic & database operations
+│   ├── uploads/                  # Uploaded product, category, brand & user images
+│   ├── utils/                    # Seeders, validators, API helpers, emailQueue, metrics
+│   └── server.js                 # Application entry point
+└── package.json                  # Root runner scripts
 ```
 
 ---
 
-## 🛠️ Getting Started
+## Quick Start
 
 ### Prerequisites
-- **Node.js**: v18.0.0 or higher
-- **npm**: v9.0.0 or higher
-- **PostgreSQL**: Running locally or via a cloud provider (e.g. Supabase, Neon)
+- **Node.js** `v18+`
+- **npm** `v9+`
+- **PostgreSQL** running locally or in the cloud
 
----
-
-### 1. Clone & Install Dependencies
-
-Run from the repository root:
+### 1. Install Dependencies
 ```bash
-# Install dependencies for both Frontend and Backend concurrently
 npm run install:all
 ```
-*Or install them individually:*
-```bash
-# Backend
-cd "web api"
-npm install
-
-# Frontend
-cd ../frontend
-npm install
-```
-
----
 
 ### 2. Configure Environment Variables
-
-Create a `.env` file inside the `web api/` directory:
-
+Create `web api/.env`:
 ```env
 PORT=8000
 NODE_ENV=development
 BASE_URL=http://localhost:8000
 
-# PostgreSQL Database Connection URL (Prisma)
 DATABASE_URL="postgresql://postgres:yourpassword@localhost:5432/ecommerce?schema=public"
 
-# JWT Secret & Expiry
 JWT_SECRET=your_super_secret_jwt_key
+JWT_SECRET_KEY=your_super_secret_jwt_key
 JWT_EXPIRE_TIME=90d
-
-# Stripe (Optional for Card Payments)
-STRIPE_SECRET_KEY=sk_test_...
-
-# Email / SMTP (Optional for OTP verification)
-EMAIL_HOST=smtp.gmail.com
-EMAIL_PORT=587
-EMAIL_USER=your_email@gmail.com
-EMAIL_PASS=your_email_app_password
 ```
 
----
-
 ### 3. Setup the Database (Prisma)
-
-From the `web api/` folder:
 ```bash
 cd "web api"
-
-# Generate Prisma Client
 npm run db:generate
-
-# Push database schema or run migrations
 npm run db:push
-
-# (Optional) Seed dummy data
 npm run db:seed
 ```
 
----
-
-### 4. Run the Application
-
-You can start both servers together from the root directory:
-
+### 4. Start Both Servers
+From the repository root:
 ```bash
-# Start both Backend (Port 8000) and Frontend (Port 4200) concurrently
 npm start
 ```
+- **Storefront:** `http://localhost:4200`
+- **Admin Dashboard:** `http://localhost:4200/dashboard`
+- **REST API:** `http://localhost:8000/api/v1`
 
-Or run them in separate terminals:
+---
 
-**Backend:**
+## End-to-End Testing (Playwright)
+
+Run the full E2E test suite covering Guest routes, Standard User flows, Admin Dashboard tabs, API status monitoring, and Desktop/Mobile responsive checks:
+
 ```bash
-npm run start:backend
-# Server running at: http://localhost:8000
+cd frontend
+npx playwright test --reporter=list
 ```
 
-**Frontend:**
-```bash
-npm run start:frontend
-# Client running at: http://localhost:4200
-```
-
 ---
 
-## 🌐 Endpoints & API Reference
-
-| Service | Endpoint | Description |
-| :--- | :--- | :--- |
-| **Frontend Storefront** | `http://localhost:4200` | Main customer-facing application |
-| **Admin Dashboard** | `http://localhost:4200/dashboard` | Admin panel (Requires admin role) |
-| **REST API Base** | `http://localhost:8000/api/v1` | Express API endpoints |
-| **Metrics** | `http://localhost:8000/metrics` | Prometheus observability metrics |
-
-An OpenAPI 3.0 specification file is located at [`web api/apidog_openapi_spec.json`](file:///c:/Users/ahmed/OneDrive/Desktop/New%20folder/full%20stack/web%20api/apidog_openapi_spec.json), which can be imported directly into **Postman**, **Insomnia**, or **Swagger UI**.
-
----
-
-## 📜 Available NPM Scripts
-
-### Root Directory
-- `npm run install:all`: Installs dependencies for both `web api` and `frontend`.
-- `npm run start:backend`: Runs the Express server in development mode with `nodemon`.
-- `npm run start:frontend`: Runs the Angular dev server with live reload.
-- `npm start`: Runs both backend and frontend concurrently.
-
-### Backend (`web api/`)
-- `npm run start:dev`: Starts API with nodemon hot-reload.
-- `npm run db:generate`: Regenerates Prisma Client.
-- `npm run db:migrate`: Creates and applies database migrations.
-- `npm run db:push`: Pushes schema directly to the database.
-- `npm run db:studio`: Launches Prisma Studio visual database editor.
-- `npm run db:seed`: Seeds initial categories, brands, and products.
-
-### Frontend (`frontend/`)
-- `npm start`: Serves Angular on `http://localhost:4200`.
-- `npm run build`: Builds production artifacts into `dist/`.
-- `npm test`: Runs unit tests with Karma and Jasmine.
-
----
-
-## 🛡️ License
+## License
 
 This project is licensed under the **ISC License**.

@@ -30,7 +30,11 @@ export class BrandsComponent implements OnInit {
     this.error = '';
     this._brandService.getAllBrands(1, 100).subscribe({
       next: (res) => {
-        this.brands = res.data || [];
+        this.brands = (res.data || []).map((b: any) => ({
+          ...b,
+          id: b.id || b._id,
+          _id: b._id || b.id,
+        }));
         this.filteredBrands = this.brands;
         this.loading = false;
       },

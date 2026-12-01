@@ -47,8 +47,8 @@
   } @else {
     <!-- Brand Grid -->
     <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-5">
-      @for (brand of filteredBrands; track brand._id) {
-        <a [routerLink]="['/brands', brand._id]"
+      @for (brand of filteredBrands; track (brand.id || brand._id || $index)) {
+        <a [routerLink]="['/brands', brand.id || brand._id]"
            class="group flex flex-col items-center p-5 rounded-2xl bg-ocean-800 border border-ocean-500/50 hover:border-blue/50 hover:bg-ocean-700/80 shadow-card hover:shadow-card-hover hover:-translate-y-1 transition-all duration-300 text-center">
           <!-- Logo container -->
           <div class="w-16 h-16 rounded-xl bg-white p-2.5 flex items-center justify-center mb-3 shadow-sm group-hover:scale-105 transition-transform duration-300">

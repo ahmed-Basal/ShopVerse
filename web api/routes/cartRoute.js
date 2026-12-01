@@ -12,7 +12,7 @@ const authService = require("../services/authService");
 
 const router = express.Router();
 
-router.use(authService.protectOrApiKey, authService.allowedTo("user"));
+router.use(authService.protectOrApiKey, authService.allowedTo("user", "admin", "manager"));
 router
   .route("/")
   .post(addProductToCart)
