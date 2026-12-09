@@ -22,8 +22,8 @@ fs.mkdirSync(tmpDir, { recursive: true });
     const frameSvg = svg
       .replace('<g id="icon-badge">', `<g id="icon-badge" transform="translate(0,${dy})">`)
       .replace(
-        '<circle id="spark" cx="88" cy="24" r="5" fill="#22D3EE"/>',
-        `<circle id="spark" cx="88" cy="24" r="${(5 * parseFloat(sc)).toFixed(2)}" fill="#22D3EE" opacity="${op}"/>`
+        '<circle id="spark" cx="88" cy="24" r="5" fill="#34D399"/>',
+        `<circle id="spark" cx="88" cy="24" r="${(5 * parseFloat(sc)).toFixed(2)}" fill="#34D399" opacity="${op}"/>`
       );
 
     await page.setContent(`<html><body style="margin:0;background:transparent;">${frameSvg}</body></html>`);

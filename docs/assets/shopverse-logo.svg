@@ -1,27 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 110" width="460" height="110">
   <defs>
     <linearGradient id="sv-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#3B82F6"/>
-      <stop offset="100%" stop-color="#06B6D4"/>
+      <stop offset="0%" stop-color="#0F6B50"/>
+      <stop offset="100%" stop-color="#148060"/>
     </linearGradient>
     <linearGradient id="sv-text-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#E8F4FD"/>
-      <stop offset="65%" stop-color="#93C5FD"/>
-      <stop offset="100%" stop-color="#22D3EE"/>
+      <stop offset="0%" stop-color="#0F6B50"/>
+      <stop offset="55%" stop-color="#128362"/>
+      <stop offset="100%" stop-color="#10B981"/>
     </linearGradient>
   </defs>
 
   <g id="icon-badge">
     <rect id="badge-bg" x="14" y="14" width="82" height="82" rx="22" fill="url(#sv-grad)"/>
-    <path id="bag-handle" d="M39 42v-4a16 16 0 0 1 32 0v4" fill="none" stroke="#EFF8FF" stroke-width="4.5" stroke-linecap="round"/>
+    <path id="bag-handle" d="M39 42v-4a16 16 0 0 1 32 0v4" fill="none" stroke="#E6F2EE" stroke-width="4.5" stroke-linecap="round"/>
     <path id="bag-body" d="M31 42h48l-4 34a6 6 0 0 1-6 5H41a6 6 0 0 1-6-5l-4-34z" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linejoin="round"/>
-    <path id="bag-smile" d="M46 56a9 9 0 0 0 18 0" fill="none" stroke="#CFFAFE" stroke-width="4" stroke-linecap="round"/>
+    <path id="bag-smile" d="M46 56a9 9 0 0 0 18 0" fill="none" stroke="#A7F3D0" stroke-width="4" stroke-linecap="round"/>
   </g>
 
-  <circle id="spark" cx="88" cy="24" r="5" fill="#22D3EE"/>
+  <circle id="spark" cx="88" cy="24" r="5" fill="#34D399"/>
 
   <g id="wordmark">
-    <text x="116" y="64" font-family="Inter, Segoe UI, Roboto, sans-serif" font-size="42" font-weight="800" fill="url(#sv-text-grad)">ShopVerse</text>
-    <text x="118" y="88" font-family="Inter, Segoe UI, Roboto, sans-serif" font-size="13" font-weight="600" letter-spacing="2.2" fill="#60A5FA">FULL-STACK E-COMMERCE PLATFORM</text>
+    <text x="116" y="64" font-family="Bricolage Grotesque, Manrope, Segoe UI, Roboto, sans-serif" font-size="42" font-weight="800" letter-spacing="-0.8" fill="url(#sv-text-grad)">ShopVerse</text>
+    <text x="118" y="88" font-family="Manrope, Segoe UI, Roboto, sans-serif" font-size="13" font-weight="700" letter-spacing="2.2" fill="#6E7781">FULL-STACK E-COMMERCE PLATFORM</text>
   </g>
 </svg>
