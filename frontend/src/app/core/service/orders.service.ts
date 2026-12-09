@@ -18,4 +18,14 @@ export class OrdersService {
   getOrder(orderId: string): Observable<OrderResponseModel> {
     return this._http.get<OrderResponseModel>(`${API_ENDPOINTS.ORDERS}/${orderId}`);
   }
+
+  createCashOrder(cartId: string, shippingAddress: any): Observable<any> {
+    return this._http.post<any>(`${API_ENDPOINTS.ORDERS}/${cartId}`, { shippingAddress });
+  }
+
+  createCheckoutSession(cartId: string, shippingAddress: any): Observable<any> {
+    return this._http.post<any>(`${API_ENDPOINTS.ORDERS}/checkout-session/${cartId}`, {
+      shippingAddress,
+    });
+  }
 }

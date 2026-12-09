@@ -18,6 +18,7 @@ export class ForgotPasswordComponent {
   emailControl!: FormControl;
   loading = false;
   successMessage = false;
+  devResetCode = '';
 
   constructor(
     private _authService: AuthService,
@@ -40,9 +41,10 @@ export class ForgotPasswordComponent {
     this.loading = true;
 
     this._authService.requestResetCode(email).subscribe({
-      next: (response) => {
+      next: (response: any) => {
         this.loading = false;
         this.successMessage = true;
+        this.devResetCode = response?.devResetCode || '';
         this._notificationsService.showSuccess(
           'Success',
           'If this email is registered with us, a reset code has been sent to it.'

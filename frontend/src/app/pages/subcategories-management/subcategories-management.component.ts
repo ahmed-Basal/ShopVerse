@@ -82,15 +82,18 @@ export class SubcategoriesManagementComponent implements OnInit {
     this.currentSubId = '';
     this.subForm.reset({
       name: '',
-      category: this.categories[0]?._id || '',
+      category: this.categories[0]?.id || this.categories[0]?._id || '',
     });
     this.showModal = true;
   }
 
   openEdit(sub: SubcategoryModel): void {
     this.isEditMode = true;
-    this.currentSubId = sub._id;
-    const catId = typeof sub.category === 'string' ? sub.category : sub.category?._id || '';
+    this.currentSubId = sub.id || sub._id || '';
+    const catId =
+      typeof sub.category === 'string'
+        ? sub.category
+        : sub.category?.id || sub.category?._id || sub.categoryId || '';
     this.subForm.patchValue({
       name: sub.name,
       category: catId,
@@ -146,7 +149,8 @@ export class SubcategoriesManagementComponent implements OnInit {
     if (typeof sub.category === 'object' && sub.category?.name) {
       return sub.category.name;
     }
-    const match = this.categories.find(c => c._id === sub.category);
+    const targetId = typeof sub.category === 'string' ? sub.category : sub.categoryId;
+    const match = this.categories.find(c => (c.id || c._id) === targetId);
     return match ? match.name : 'Unknown';
   }
 }

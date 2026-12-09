@@ -65,7 +65,7 @@
   padding: 60px 20px;
   color: var(--clr-text-secondary);
 
-  i { color: var(--clr-accent-light); }
+  i { color: var(--clr-accent); }
   p { color: var(--clr-text-secondary); }
 }
 
@@ -158,7 +158,7 @@
 /* Price cell */
 .price {
   font-weight: 700;
-  color: var(--clr-accent-light);
+  color: var(--clr-accent);
 }
 
 /* ── Action buttons ── */
@@ -361,7 +361,7 @@
 
     &::file-selector-button {
       background: var(--clr-accent-muted);
-      color: var(--clr-accent-light);
+      color: var(--clr-accent);
       border: 1px solid var(--clr-border-accent);
       border-radius: var(--radius-sm);
       padding: 4px 12px;
@@ -495,7 +495,7 @@
       gap: 6px;
 
       i {
-        color: var(--clr-accent-light);
+        color: var(--clr-accent);
       }
     }
 
@@ -513,7 +513,7 @@
     .btn-gallery-upload {
       background: var(--clr-bg-subtle);
       border: 1px dashed var(--clr-border-accent);
-      color: var(--clr-accent-light);
+      color: var(--clr-accent);
       font-size: 0.8rem;
       font-weight: 600;
       padding: 8px 14px;

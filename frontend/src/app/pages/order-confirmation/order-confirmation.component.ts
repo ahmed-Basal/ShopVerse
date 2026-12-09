@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { OrdersService } from '../../core/service/orders.service';
 import { NotifecationsService } from '../../core/service/notifecations.service';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { OrderModel } from '../../core/models/orders/order.model';
 
 @Component({
@@ -15,60 +15,68 @@ import { OrderModel } from '../../core/models/orders/order.model';
 export class OrderConfirmationComponent implements OnInit, OnDestroy {
   loading = true;
   paymentConfirmed = false;
+  isStripeReturn = false;
+  orders: OrderModel[] = [];
   latestOrder: OrderModel | null = null;
   pollInterval: any = null;
   pollCount = 0;
 
   constructor(
     private _orders: OrdersService,
-    private _toast: NotifecationsService
+    private _toast: NotifecationsService,
+    private _route: ActivatedRoute
   ) {}
 
   ngOnInit(): void {
-    this.verifyPayment();
+    this.isStripeReturn = this._route.snapshot.queryParams['stripe'] === 'true';
+    this.loadOrders();
   }
 
-  verifyPayment(): void {
+  loadOrders(): void {
+    this.loading = true;
+    this._orders.getOrders().subscribe({
+      next: (res) => {
+        this.orders = res.data || [];
+        this.latestOrder = this.orders[0] || null;
+        if (this.latestOrder && this.latestOrder.isPaid) {
+          this.paymentConfirmed = true;
+        }
+        this.loading = false;
+
+        if (this.isStripeReturn && !this.paymentConfirmed) {
+          this.startStripePoll();
+        }
+      },
+      error: (err) => {
+        console.error('Error fetching orders:', err);
+        this.loading = false;
+      },
+    });
+  }
+
+  startStripePoll(): void {
     this.pollCount = 0;
-    this.pollStatus();
-    
-    // Poll up to 5 times (every 3 seconds) waiting for Stripe webhook to write card order
     this.pollInterval = setInterval(() => {
       this.pollCount++;
       if (this.pollCount >= 5 || this.paymentConfirmed) {
         clearInterval(this.pollInterval);
-        this.loading = false;
       } else {
-        this.pollStatus();
+        this._orders.getOrders().subscribe({
+          next: (res) => {
+            this.orders = res.data || [];
+            if (this.orders.length > 0) {
+              this.latestOrder = this.orders[0];
+              if (this.latestOrder.isPaid) {
+                this.paymentConfirmed = true;
+                clearInterval(this.pollInterval);
+                this._toast.showSuccess('Payment Confirmed!', 'Your Stripe payment was successfully verified.');
+              }
+            }
+          },
+          error: () => {},
+        });
       }
     }, 3000);
-  }
-
-  pollStatus(): void {
-    this._orders.getOrders().subscribe({
-      next: (res) => {
-        const orderList = res.data || [];
-        if (orderList.length > 0) {
-          this.latestOrder = orderList[0];
-          
-          const orderTime = new Date(this.latestOrder.createdAt || this.latestOrder.updatedAt || Date.now()).getTime();
-          const now = Date.now();
-          const isRecent = (now - orderTime) < 120000; // 2 minutes
-
-          if (this.latestOrder.isPaid && isRecent) {
-            this.paymentConfirmed = true;
-            this.loading = false;
-            clearInterval(this.pollInterval);
-            this._toast.showSuccess('Payment Confirmed!', 'Your Stripe payment was successfully verified.');
-          }
-        } else {
-          // If no orders at all, stop loading after polling finishes
-        }
-      },
-      error: (err) => {
-        console.error('Error fetching order status:', err);
-      }
-    });
   }
 
   ngOnDestroy(): void {

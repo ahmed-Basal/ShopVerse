@@ -20,7 +20,7 @@
   color: var(--clr-text-secondary);
 
   i {
-    color: var(--clr-accent-light);
+    color: var(--clr-accent);
     margin-bottom: 14px;
   }
 }
@@ -60,7 +60,7 @@
     padding: 14px 18px;
     font-size: 0.875rem;
     color: var(--clr-text-primary);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    border-bottom: 1px solid var(--clr-border);
     vertical-align: middle;
   }
 
@@ -69,13 +69,13 @@
   }
 
   tr:hover td {
-    background-color: rgba(99, 102, 241, 0.04);
+    background-color: var(--clr-bg-base);
   }
 }
 
 .order-id {
   font-weight: 600;
-  color: var(--clr-accent-light);
+  color: var(--clr-accent);
   font-family: monospace;
   font-size: 0.85rem;
 }
@@ -126,7 +126,7 @@
 
     &:hover {
       background-color: var(--clr-success);
-      color: #0C0B10;
+      color: #FFFFFF;
     }
   }
 

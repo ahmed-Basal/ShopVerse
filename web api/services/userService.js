@@ -32,7 +32,7 @@ const buildImageUrl = (filename) => {
 const sanitize = (user) => {
   if (!user) return null;
   const { password, ...rest } = user;
-  return { ...rest, profileImg: buildImageUrl(rest.profileImg) };
+  return { ...rest, _id: rest.id, profileImg: buildImageUrl(rest.profileImg) };
 };
 
 exports.getUsers = asyncHandler(async (req, res) => {
@@ -69,16 +69,17 @@ exports.createUser = asyncHandler(async (req, res) => {
 
 exports.updateUser = asyncHandler(async (req, res, next) => {
   try {
+    const data = {};
+    if (req.body.name !== undefined) data.name = req.body.name;
+    if (req.body.slug !== undefined) data.slug = req.body.slug;
+    if (req.body.phone !== undefined) data.phone = req.body.phone;
+    if (req.body.email !== undefined) data.email = req.body.email;
+    if (req.body.profileImg !== undefined) data.profileImg = req.body.profileImg;
+    if (req.body.role !== undefined) data.role = req.body.role;
+
     const user = await prisma.user.update({
       where: { id: req.params.id },
-      data: {
-        name: req.body.name,
-        slug: req.body.slug,
-        phone: req.body.phone,
-        email: req.body.email,
-        profileImg: req.body.profileImg,
-        role: req.body.role,
-      },
+      data,
     });
     res.status(200).json({ data: sanitize(user) });
   } catch (err) {
@@ -119,10 +120,21 @@ exports.getLoggedUserData = asyncHandler(async (req, res, next) => {
 });
 
 exports.updateLoggedUserPassword = asyncHandler(async (req, res, next) => {
+  const newPassword = req.body.password || req.body.newPassword;
+  if (!newPassword || newPassword.length < 6) {
+    return next(new ApiError("Password must be at least 6 characters", 400));
+  }
+  if (req.body.currentPassword) {
+    const currentUser = await prisma.user.findUnique({ where: { id: req.user.id } });
+    const isMatch = currentUser && (await bcrypt.compare(req.body.currentPassword, currentUser.password));
+    if (!isMatch) {
+      return next(new ApiError("Incorrect current password", 400));
+    }
+  }
   const user = await prisma.user.update({
     where: { id: req.user.id },
     data: {
-      password: await bcrypt.hash(req.body.password, 12),
+      password: await bcrypt.hash(newPassword, 12),
       passwordChangedAt: new Date(),
     },
   });
@@ -131,13 +143,15 @@ exports.updateLoggedUserPassword = asyncHandler(async (req, res, next) => {
 });
 
 exports.updateLoggedUserData = asyncHandler(async (req, res, next) => {
+  const data = {};
+  if (req.body.name !== undefined) data.name = req.body.name;
+  if (req.body.slug !== undefined) data.slug = req.body.slug;
+  if (req.body.email !== undefined) data.email = req.body.email;
+  if (req.body.phone !== undefined) data.phone = req.body.phone;
+
   const updatedUser = await prisma.user.update({
     where: { id: req.user.id },
-    data: {
-      name: req.body.name,
-      email: req.body.email,
-      phone: req.body.phone,
-    },
+    data,
   });
   res.status(200).json({ data: sanitize(updatedUser) });
 });

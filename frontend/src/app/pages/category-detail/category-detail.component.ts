@@ -9,6 +9,8 @@ import { SubcategoryService } from '../../core/service/subcategory.service';
 import { ProductsService } from '../../core/service/products.service';
 import { CartService } from '../../core/service/cart.service';
 import { WishlistService } from '../../core/service/wishlist.service';
+import { AuthService } from '../../core/service/auth.service';
+import { NotifecationsService } from '../../core/service/notifecations.service';
 import { ImageUrlPipe } from '../../core/pipes/image-url.pipe';
 
 @Component({
@@ -34,7 +36,9 @@ export class CategoryDetailComponent implements OnInit {
     private _subcatService: SubcategoryService,
     private _productsService: ProductsService,
     private _cartService: CartService,
-    private _wishlistService: WishlistService
+    private _wishlistService: WishlistService,
+    private _auth: AuthService,
+    private _toast: NotifecationsService
   ) {}
 
   ngOnInit(): void {
@@ -45,7 +49,7 @@ export class CategoryDetailComponent implements OnInit {
       }
     });
 
-    if (typeof window !== 'undefined' && localStorage.getItem('userToken')) {
+    if (this._auth.authorized()) {
       this._wishlistService.getWishlist().subscribe({
         next: (res: any) => {
           const list = res.data || [];
@@ -116,6 +120,10 @@ export class CategoryDetailComponent implements OnInit {
 
   toggleWishlist(product: ProductModel, event: Event): void {
     event.stopPropagation();
+    if (!this._auth.authorized()) {
+      this._toast.showWarn('Authentication Required', 'Please sign in to save items to your wishlist.');
+      return;
+    }
     const id = product.id;
     if (this.wishlistIds.has(id)) {
       this._wishlistService.removeFromWishlist(id).subscribe({

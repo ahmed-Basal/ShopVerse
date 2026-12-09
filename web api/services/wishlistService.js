@@ -47,6 +47,7 @@ exports.removeProductFromWishlist = asyncHandler(async (req, res, next) => {
 });
 
 exports.getLoggedUserWishlist = asyncHandler(async (req, res, next) => {
+  const baseUrl = process.env.BASE_URL || "http://localhost:8000";
   const wishlistItems = await prisma.wishlistItem.findMany({
     where: { userId: req.user.id },
     include: {
@@ -59,9 +60,30 @@ exports.getLoggedUserWishlist = asyncHandler(async (req, res, next) => {
     },
   });
 
+  const formatted = wishlistItems
+    .filter((w) => w.product)
+    .map((w) => {
+      const p = w.product;
+      const rawImg = p.imageCover || "";
+      const imageCover =
+        rawImg && (rawImg.startsWith("http") || rawImg.startsWith("data:"))
+          ? rawImg
+          : rawImg
+          ? `${baseUrl}/products/${rawImg}`
+          : "";
+      return {
+        ...p,
+        _id: p.id,
+        image: imageCover,
+        imageCover,
+        categoryName: p.category?.name || "General",
+        brand: p.brand?.name || "Generic",
+      };
+    });
+
   res.status(200).json({
     status: "success",
-    results: wishlistItems.length,
-    data: wishlistItems.map((w) => w.product),
+    results: formatted.length,
+    data: formatted,
   });
 });

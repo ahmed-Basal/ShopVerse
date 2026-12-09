@@ -1,32 +1,32 @@
-<div class="min-h-screen bg-ocean-950 text-slate-100 py-6 sm:py-10">
+<div class="min-h-screen bg-canvas text-ink py-6 sm:py-10">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     @if (productDetails) {
       <!-- Breadcrumb Navigation -->
-      <nav aria-label="Breadcrumb" class="mb-6 flex items-center flex-wrap gap-2 text-xs sm:text-sm text-slate-400">
-        <a routerLink="/" class="hover:text-cyan-400 transition-colors flex items-center gap-1.5">
+      <nav aria-label="Breadcrumb" class="mb-6 flex items-center flex-wrap gap-2 text-xs sm:text-sm text-ink-secondary">
+        <a routerLink="/" class="hover:text-brand transition-colors flex items-center gap-1.5">
           <i class="pi pi-home text-xs"></i>
           <span>Home</span>
         </a>
         <i class="pi pi-chevron-right text-[10px] text-slate-600"></i>
-        <a routerLink="/categories" class="hover:text-cyan-400 transition-colors">Categories</a>
+        <a routerLink="/categories" class="hover:text-brand transition-colors">Categories</a>
         
         @if (productDetails.categoryName || productDetails.category) {
           <i class="pi pi-chevron-right text-[10px] text-slate-600"></i>
           <a [routerLink]="['/categories', productDetails.categoryId || productDetails.category]" 
-             class="hover:text-cyan-400 transition-colors capitalize text-slate-300">
+             class="hover:text-brand transition-colors capitalize text-ink-secondary">
             {{ productDetails.categoryName || productDetails.category }}
           </a>
         }
 
         @if (productDetails.subCategory) {
           <i class="pi pi-chevron-right text-[10px] text-slate-600"></i>
-          <span class="text-cyan-400 font-medium capitalize">
+          <span class="text-brand font-medium capitalize">
             {{ productDetails.subCategory }}
           </span>
         }
 
         <i class="pi pi-chevron-right text-[10px] text-slate-600"></i>
-        <span class="text-slate-500 truncate max-w-[200px] sm:max-w-xs">{{ productDetails.title }}</span>
+        <span class="text-ink-muted truncate max-w-[200px] sm:max-w-xs">{{ productDetails.title }}</span>
       </nav>
 
       <!-- Main Product Grid: 2 Columns on Desktop, 1 Column on Mobile/Tablet -->
@@ -35,23 +35,12 @@
         <!-- Left Column: Gallery (lg:col-span-6) -->
         <div class="lg:col-span-6 space-y-4">
           <!-- Main Display Card -->
-          <div class="relative bg-ocean-900/60 border border-ocean-700/60 rounded-3xl p-6 sm:p-8 backdrop-blur-xl shadow-2xl shadow-black/50 overflow-hidden group">
-            <!-- Background Glow FX -->
-            <div class="absolute -top-24 -left-24 w-72 h-72 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none group-hover:bg-cyan-500/20 transition-all duration-700"></div>
-            <div class="absolute -bottom-24 -right-24 w-72 h-72 bg-ocean-500/10 rounded-full blur-3xl pointer-events-none"></div>
-
+          <div class="relative bg-frame border border-line rounded-xl p-6 sm:p-8 overflow-hidden group">
             <!-- Badges Floating Over Image -->
             <div class="absolute top-4 left-4 z-10 flex flex-wrap gap-2">
               @if (productDetails.discount) {
-                <span class="px-3 py-1 text-xs font-bold uppercase tracking-wider rounded-full bg-rose-500/90 text-white shadow-lg shadow-rose-500/30 flex items-center gap-1">
-                  <i class="pi pi-bolt text-[10px]"></i>
-                  <span>-{{ productDetails.discount }}% OFF</span>
-                </span>
-              }
-              @if (productDetails.popular) {
-                <span class="px-3 py-1 text-xs font-bold uppercase tracking-wider rounded-full bg-amber-500/90 text-slate-950 shadow-lg shadow-amber-500/30 flex items-center gap-1">
-                  <i class="pi pi-star-fill text-[10px]"></i>
-                  <span>Hot Item</span>
+                <span class="px-2.5 py-1 text-xs font-bold uppercase tracking-wider rounded-md bg-rose-700 text-white">
+                  -{{ productDetails.discount }}% OFF
                 </span>
               }
             </div>
@@ -59,14 +48,12 @@
             <!-- Stock Status Pill -->
             <div class="absolute top-4 right-4 z-10">
               @if ((productDetails.quantity || 0) > 0) {
-                <span class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
-                  <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                  <span>In Stock ({{ productDetails.quantity }})</span>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md bg-surface border border-line text-brand-ink">
+                  In Stock ({{ productDetails.quantity }})
                 </span>
               } @else {
-                <span class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-400">
-                  <span class="w-2 h-2 rounded-full bg-rose-400"></span>
-                  <span>Out of Stock</span>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md bg-surface border border-rose-200 text-rose-700">
+                  Out of Stock
                 </span>
               }
             </div>
@@ -75,9 +62,9 @@
             <div class="w-full h-80 sm:h-96 md:h-[420px] flex items-center justify-center p-4">
               <img
                 #mainImg
-                class="w-full h-full object-contain filter drop-shadow-[0_15px_30px_rgba(0,0,0,0.6)] transition-transform duration-500 group-hover:scale-105"
+                class="w-full h-full object-contain transition-transform duration-500 group-hover:scale-105"
                 [src]="(selectedImage || productDetails.imageCover || productDetails.image) | imageUrl"
-                (error)="mainImg.src = '/assets/product-1.jpg'"
+                (error)="mainImg.src = './assets/product-1.jpg'"
                 [alt]="productDetails.title"
               />
             </div>
@@ -91,7 +78,7 @@
                   type="button"
                   (click)="selectImage(img)"
                   class="relative flex-shrink-0 w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-ocean-900/80 border p-2 overflow-hidden transition-all duration-300"
-                  [ngClass]="selectedImage === img ? 'border-cyan-400 ring-2 ring-cyan-500 shadow-lg shadow-cyan-500/30' : 'border-ocean-700/60 opacity-60 hover:opacity-100'"
+                  [ngClass]="selectedImage === img ? 'border-cyan-400 ring-2 ring-cyan-500 shadow-lg shadow-cyan-500/30' : 'border-line opacity-60 hover:opacity-100'"
                 >
                   <img
                     #thumbImg
@@ -112,38 +99,38 @@
           <!-- Category & Hierarchy Badges -->
           <div class="flex flex-wrap items-center gap-2">
             @if (productDetails.brand) {
-              <span class="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold rounded-lg bg-ocean-800/80 border border-ocean-700 text-slate-300">
-                <i class="pi pi-tag text-[10px] text-cyan-400"></i>
+              <span class="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold rounded-lg bg-ocean-800/80 border border-line-strong text-ink-secondary">
+                <i class="pi pi-tag text-[10px] text-brand"></i>
                 <span>Brand:</span>
-                <strong class="text-white font-semibold">{{ productDetails.brand }}</strong>
+                <strong class="text-ink font-semibold">{{ productDetails.brand }}</strong>
               </span>
             }
 
             @if (productDetails.categoryName || productDetails.category) {
-              <span class="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold rounded-lg bg-ocean-800/80 border border-ocean-700 text-slate-300 capitalize">
-                <i class="pi pi-folder text-[10px] text-cyan-400"></i>
+              <span class="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold rounded-lg bg-ocean-800/80 border border-line-strong text-ink-secondary capitalize">
+                <i class="pi pi-folder text-[10px] text-brand"></i>
                 <span>Category:</span>
-                <strong class="text-white font-semibold">{{ productDetails.categoryName || productDetails.category }}</strong>
+                <strong class="text-ink font-semibold">{{ productDetails.categoryName || productDetails.category }}</strong>
               </span>
             }
 
             @if (productDetails.subCategory) {
-              <span class="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold rounded-lg bg-cyan-950/70 border border-cyan-500/40 text-cyan-300">
-                <i class="pi pi-sitemap text-[10px] text-cyan-400"></i>
+              <span class="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold rounded-lg bg-brand-muted border border-brand/25 text-brand-ink">
+                <i class="pi pi-sitemap text-[10px] text-brand"></i>
                 <span>Subcategory:</span>
-                <strong class="text-cyan-200 font-semibold">{{ productDetails.subCategory }}</strong>
+                <strong class="text-brand font-semibold">{{ productDetails.subCategory }}</strong>
               </span>
             }
           </div>
 
           <!-- Product Title -->
-          <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight leading-snug">
+          <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-ink tracking-tight leading-snug">
             {{ productDetails.title }}
           </h1>
 
           <!-- Ratings & Social Proof -->
           <div class="flex flex-wrap items-center gap-4 text-sm">
-            <div class="flex items-center gap-1.5 bg-ocean-900/90 border border-ocean-700/80 px-3 py-1.5 rounded-xl">
+            <div class="flex items-center gap-1.5 bg-surface border border-line px-3 py-1.5 rounded-xl">
               <div class="flex text-amber-400 text-xs">
                 @for (star of [1,2,3,4,5]; track star) {
                   <i class="pi" 
@@ -151,66 +138,66 @@
                      [class.pi-star]="star > (productDetails.ratingsAverage || 5)"></i>
                 }
               </div>
-              <span class="font-bold text-white ml-1">{{ productDetails.ratingsAverage || '4.8' }}</span>
-              <span class="text-slate-400 text-xs">({{ productDetails.ratingsQuantity || reviewsList.length || 0 }} reviews)</span>
+              <span class="font-bold text-ink ml-1">{{ productDetails.ratingsAverage || '4.8' }}</span>
+              <span class="text-ink-secondary text-xs">({{ productDetails.ratingsQuantity || reviewsList.length || 0 }} reviews)</span>
             </div>
 
             @if ((productDetails.sold || 0) > 0) {
-              <span class="text-xs text-slate-400 flex items-center gap-1">
-                <i class="pi pi-shopping-bag text-cyan-400"></i>
-                <span class="font-semibold text-slate-200">{{ productDetails.sold }}</span> sold
+              <span class="text-xs text-ink-secondary flex items-center gap-1">
+                <i class="pi pi-shopping-bag text-brand"></i>
+                <span class="font-semibold text-ink">{{ productDetails.sold }}</span> sold
               </span>
             }
           </div>
 
           <!-- Price Display -->
-          <div class="p-5 rounded-2xl bg-ocean-900/80 border border-ocean-700/70 backdrop-blur-md space-y-2">
+          <div class="p-5 rounded-2xl bg-ocean-900/80 border border-line backdrop-blur-md space-y-2">
             <div class="flex items-baseline flex-wrap gap-3">
               @if (appliedCoupon) {
-                <span class="text-3xl sm:text-4xl font-black text-cyan-400">
+                <span class="text-3xl sm:text-4xl font-black text-brand">
                   ${{ (appliedCoupon.discountedPrice * quantity) | number:'1.2-2' }}
                 </span>
-                <span class="text-lg sm:text-xl font-bold text-slate-500 line-through">
+                <span class="text-lg sm:text-xl font-bold text-ink-muted line-through">
                   ${{ (productDetails.price * quantity) | number:'1.2-2' }}
                 </span>
                 <span class="px-2.5 py-0.5 text-xs font-bold rounded-md bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                   Coupon applied (-{{ appliedCoupon.discount }}%)
                 </span>
               } @else if (productDetails.priceAfterDiscount && productDetails.priceAfterDiscount < productDetails.price) {
-                <span class="text-3xl sm:text-4xl font-black text-cyan-400">
+                <span class="text-3xl sm:text-4xl font-black text-brand">
                   ${{ (productDetails.priceAfterDiscount * quantity) | number:'1.2-2' }}
                 </span>
-                <span class="text-lg sm:text-xl font-bold text-slate-500 line-through">
+                <span class="text-lg sm:text-xl font-bold text-ink-muted line-through">
                   ${{ (productDetails.price * quantity) | number:'1.2-2' }}
                 </span>
                 <span class="px-2.5 py-0.5 text-xs font-bold rounded-md bg-rose-500/20 text-rose-400 border border-rose-500/30">
                   Save ${{ ((productDetails.price - productDetails.priceAfterDiscount) * quantity) | number:'1.2-2' }}
                 </span>
               } @else {
-                <span class="text-3xl sm:text-4xl font-black text-cyan-400">
+                <span class="text-3xl sm:text-4xl font-black text-brand">
                   ${{ (productDetails.price * quantity) | number:'1.2-2' }}
                 </span>
               }
 
               @if (quantity > 1) {
-                <span class="text-xs sm:text-sm text-ocean-300 font-medium bg-ocean-800/90 px-2.5 py-1 rounded-lg border border-ocean-700">
+                <span class="text-xs sm:text-sm text-ocean-300 font-medium bg-ocean-800/90 px-2.5 py-1 rounded-lg border border-line-strong">
                   (${{ unitPrice | number:'1.2-2' }} each × {{ quantity }})
                 </span>
               }
             </div>
-            <p class="text-xs text-slate-400">Taxes calculated at checkout. Free shipping on orders over $50.</p>
+            <p class="text-xs text-ink-secondary">Taxes calculated at checkout. Free shipping on orders over $50.</p>
           </div>
 
           <!-- Short Description -->
-          <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+          <p class="text-sm sm:text-base text-ink-secondary leading-relaxed">
             {{ productDetails.description }}
           </p>
 
           <!-- Colors Options (if provided) -->
           @if (productDetails.colors && productDetails.colors.length > 0) {
             <div class="space-y-2">
-              <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Color: <span class="text-white normal-case font-bold">{{ selectedColor }}</span>
+              <label class="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+                Color: <span class="text-ink normal-case font-bold">{{ selectedColor }}</span>
               </label>
               <div class="flex flex-wrap gap-2">
                 @for (c of productDetails.colors; track c) {
@@ -218,7 +205,7 @@
                     type="button"
                     (click)="selectColor(c)"
                     class="px-3 py-1.5 text-xs font-medium rounded-xl border transition-all duration-200"
-                    [ngClass]="selectedColor === c ? 'border-cyan-400 bg-cyan-500/10 text-cyan-300 ring-1 ring-cyan-500' : 'border-ocean-700 bg-ocean-900/60 text-slate-300 hover:border-slate-500'"
+                    [ngClass]="selectedColor === c ? 'border-cyan-400 bg-cyan-500/10 text-brand ring-1 ring-cyan-500' : 'border-line-strong bg-ocean-900/60 text-ink-secondary hover:border-slate-500'"
                   >
                     {{ c }}
                   </button>
@@ -231,21 +218,21 @@
           <div class="space-y-4 pt-2">
             <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
               <!-- Quantity Counter -->
-              <div class="flex items-center justify-between border border-ocean-700 bg-ocean-900/80 rounded-2xl p-1 w-full sm:w-36 h-12 flex-shrink-0">
+              <div class="flex items-center justify-between border border-line-strong bg-ocean-900/80 rounded-2xl p-1 w-full sm:w-36 h-12 flex-shrink-0">
                 <button
                   type="button"
                   (click)="decrementQty()"
                   [disabled]="quantity <= 1"
-                  class="w-10 h-10 flex items-center justify-center rounded-xl text-slate-300 hover:text-white hover:bg-ocean-800 disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
+                  class="w-10 h-10 flex items-center justify-center rounded-xl text-ink-secondary hover:text-ink hover:bg-ocean-800 disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
                 >
                   <i class="pi pi-minus text-xs"></i>
                 </button>
-                <span class="font-bold text-white text-base">{{ quantity }}</span>
+                <span class="font-bold text-ink text-base">{{ quantity }}</span>
                 <button
                   type="button"
                   (click)="incrementQty()"
                   [disabled]="quantity >= (productDetails.quantity || 99)"
-                  class="w-10 h-10 flex items-center justify-center rounded-xl text-slate-300 hover:text-white hover:bg-ocean-800 disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
+                  class="w-10 h-10 flex items-center justify-center rounded-xl text-ink-secondary hover:text-ink hover:bg-ocean-800 disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
                 >
                   <i class="pi pi-plus text-xs"></i>
                 </button>
@@ -256,7 +243,7 @@
                 <button
                   type="button"
                   (click)="addToCart(productDetails)"
-                  class="flex-1 h-12 px-6 rounded-2xl bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-bold text-sm tracking-wide shadow-lg shadow-cyan-500/25 hover:shadow-cyan-500/40 transition-all duration-300 flex items-center justify-center gap-2 group cursor-pointer"
+                  class="flex-1 h-12 px-6 rounded-lg bg-ink hover:bg-brand text-white font-semibold text-sm transition-colors flex items-center justify-center gap-2 group cursor-pointer"
                 >
                   <i class="pi pi-shopping-cart text-lg transition-transform group-hover:scale-110"></i>
                   <span>ADD TO CART • ${{ totalPrice | number:'1.2-2' }}</span>
@@ -277,7 +264,7 @@
                 (click)="toggleWishlist($event)"
                 [title]="isInWishlist ? 'Remove from Wishlist' : 'Add to Wishlist'"
                 class="h-12 w-12 flex-shrink-0 flex items-center justify-center rounded-2xl border transition-all duration-300 cursor-pointer"
-                [ngClass]="isInWishlist ? 'bg-rose-500/15 border-rose-500/40 text-rose-400' : 'bg-ocean-900/80 border-ocean-700 text-slate-400 hover:border-rose-500/40 hover:text-rose-400'"
+                [ngClass]="isInWishlist ? 'bg-rose-500/15 border-rose-500/40 text-rose-400' : 'bg-ocean-900/80 border-line-strong text-ink-secondary hover:border-rose-500/40 hover:text-rose-400'"
               >
                 <i class="pi text-xl transition-transform active:scale-125"
                    [class.pi-heart-fill]="isInWishlist"
@@ -287,11 +274,11 @@
           </div>
 
           <!-- Coupon Code Input Box -->
-          <div class="p-4 rounded-2xl bg-ocean-900/60 border border-ocean-700/60 space-y-2.5">
-            <div class="flex items-center gap-2 text-xs font-semibold text-slate-300">
-              <i class="pi pi-ticket text-cyan-400 text-sm"></i>
+          <div class="p-4 rounded-2xl bg-ocean-900/60 border border-line space-y-2.5">
+            <div class="flex items-center gap-2 text-xs font-semibold text-ink-secondary">
+              <i class="pi pi-ticket text-brand text-sm"></i>
               <span>Have a discount coupon?</span>
-              <span class="text-[11px] text-slate-500">(Try: DISCOUNT10 or WELCOME20)</span>
+              <span class="text-[11px] text-ink-muted">(Try: DISCOUNT10 or WELCOME20)</span>
             </div>
             <div class="flex gap-2">
               <input
@@ -299,13 +286,13 @@
                 [(ngModel)]="couponCode"
                 (keydown.enter)="applyCoupon()"
                 placeholder="Enter coupon code"
-                class="flex-1 h-10 px-3.5 rounded-xl bg-ocean-950/80 border border-ocean-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 uppercase tracking-wider"
+                class="flex-1 h-10 px-3.5 rounded-xl bg-canvas border border-line-strong text-sm text-ink placeholder-ink-muted focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 uppercase tracking-wider"
               />
               <button
                 type="button"
                 (click)="applyCoupon()"
                 [disabled]="couponLoading || !couponCode.trim()"
-                class="h-10 px-5 rounded-xl bg-ocean-800 hover:bg-ocean-700 border border-ocean-600 text-xs font-bold text-cyan-300 hover:text-white transition-all duration-200 disabled:opacity-50 disabled:hover:bg-ocean-800 flex items-center justify-center gap-1.5"
+                class="h-10 px-5 rounded-xl bg-ocean-800 hover:bg-ocean-700 border border-line-strong text-xs font-bold text-brand hover:text-ink transition-all duration-200 disabled:opacity-50 disabled:hover:bg-ocean-800 flex items-center justify-center gap-1.5"
               >
                 @if (couponLoading) {
                   <i class="pi pi-spin pi-spinner text-xs"></i>
@@ -333,21 +320,21 @@
 
           <!-- Trust & Value Guarantee Badges -->
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-            <div class="p-3 rounded-xl bg-ocean-900/40 border border-ocean-800/80 text-center">
-              <i class="pi pi-truck text-cyan-400 text-base mb-1 block"></i>
-              <span class="text-[11px] font-medium text-slate-300 block">Fast Delivery</span>
+            <div class="p-3 rounded-xl bg-surface border border-line text-center">
+              <i class="pi pi-truck text-brand text-base mb-1 block"></i>
+              <span class="text-[11px] font-medium text-ink-secondary block">Fast Delivery</span>
             </div>
-            <div class="p-3 rounded-xl bg-ocean-900/40 border border-ocean-800/80 text-center">
-              <i class="pi pi-shield text-cyan-400 text-base mb-1 block"></i>
-              <span class="text-[11px] font-medium text-slate-300 block">1 Year Warranty</span>
+            <div class="p-3 rounded-xl bg-surface border border-line text-center">
+              <i class="pi pi-shield text-brand text-base mb-1 block"></i>
+              <span class="text-[11px] font-medium text-ink-secondary block">1 Year Warranty</span>
             </div>
-            <div class="p-3 rounded-xl bg-ocean-900/40 border border-ocean-800/80 text-center">
-              <i class="pi pi-replay text-cyan-400 text-base mb-1 block"></i>
-              <span class="text-[11px] font-medium text-slate-300 block">30-Day Returns</span>
+            <div class="p-3 rounded-xl bg-surface border border-line text-center">
+              <i class="pi pi-replay text-brand text-base mb-1 block"></i>
+              <span class="text-[11px] font-medium text-ink-secondary block">30-Day Returns</span>
             </div>
-            <div class="p-3 rounded-xl bg-ocean-900/40 border border-ocean-800/80 text-center">
-              <i class="pi pi-lock text-cyan-400 text-base mb-1 block"></i>
-              <span class="text-[11px] font-medium text-slate-300 block">Secure Checkout</span>
+            <div class="p-3 rounded-xl bg-surface border border-line text-center">
+              <i class="pi pi-lock text-brand text-base mb-1 block"></i>
+              <span class="text-[11px] font-medium text-ink-secondary block">Secure Checkout</span>
             </div>
           </div>
 
@@ -355,14 +342,14 @@
       </div>
 
       <!-- Product Information Tabs: Description, Specs, Shipping -->
-      <div class="mt-16 bg-ocean-900/40 border border-ocean-800 rounded-3xl p-6 sm:p-8 backdrop-blur-md">
+      <div class="mt-16 bg-surface border border-ocean-800 rounded-3xl p-6 sm:p-8 backdrop-blur-md">
         <!-- Tab Headers -->
         <div class="flex items-center gap-2 sm:gap-4 border-b border-ocean-800 pb-4 overflow-x-auto">
           <button
             type="button"
             (click)="setActiveTab('desc')"
             class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer flex items-center gap-2"
-            [ngClass]="activeTab === 'desc' ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30' : 'text-slate-400 hover:text-slate-200'"
+            [ngClass]="activeTab === 'desc' ? 'bg-cyan-500/15 text-brand border border-cyan-500/30' : 'text-ink-secondary hover:text-slate-200'"
           >
             <i class="pi pi-align-left text-xs"></i>
             <span>Description</span>
@@ -372,7 +359,7 @@
             type="button"
             (click)="setActiveTab('specs')"
             class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer flex items-center gap-2"
-            [ngClass]="activeTab === 'specs' ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30' : 'text-slate-400 hover:text-slate-200'"
+            [ngClass]="activeTab === 'specs' ? 'bg-cyan-500/15 text-brand border border-cyan-500/30' : 'text-ink-secondary hover:text-slate-200'"
           >
             <i class="pi pi-list text-xs"></i>
             <span>Specifications</span>
@@ -382,7 +369,7 @@
             type="button"
             (click)="setActiveTab('shipping')"
             class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer flex items-center gap-2"
-            [ngClass]="activeTab === 'shipping' ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30' : 'text-slate-400 hover:text-slate-200'"
+            [ngClass]="activeTab === 'shipping' ? 'bg-cyan-500/15 text-brand border border-cyan-500/30' : 'text-ink-secondary hover:text-slate-200'"
           >
             <i class="pi pi-send text-xs"></i>
             <span>Shipping & Warranty</span>
@@ -392,22 +379,22 @@
         <!-- Tab Body -->
         <div class="pt-6">
           @if (activeTab === 'desc') {
-            <div class="prose prose-invert max-w-none text-slate-300 space-y-4 text-sm sm:text-base leading-relaxed">
+            <div class="prose prose-invert max-w-none text-ink-secondary space-y-4 text-sm sm:text-base leading-relaxed">
               <p>{{ productDetails.description }}</p>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
-                <div class="p-4 rounded-2xl bg-ocean-950/60 border border-ocean-800">
-                  <h4 class="text-sm font-bold text-white mb-2 flex items-center gap-2">
-                    <i class="pi pi-check text-cyan-400"></i> Premium Build & Materials
+                <div class="p-4 rounded-2xl bg-canvas/60 border border-ocean-800">
+                  <h4 class="text-sm font-bold text-ink mb-2 flex items-center gap-2">
+                    <i class="pi pi-check text-brand"></i> Premium Build & Materials
                   </h4>
-                  <p class="text-xs text-slate-400 m-0">
+                  <p class="text-xs text-ink-secondary m-0">
                     Engineered with premium materials designed for long-lasting performance and maximum durability under daily use.
                   </p>
                 </div>
-                <div class="p-4 rounded-2xl bg-ocean-950/60 border border-ocean-800">
-                  <h4 class="text-sm font-bold text-white mb-2 flex items-center gap-2">
-                    <i class="pi pi-check text-cyan-400"></i> Verified Manufacturer Warranty
+                <div class="p-4 rounded-2xl bg-canvas/60 border border-ocean-800">
+                  <h4 class="text-sm font-bold text-ink mb-2 flex items-center gap-2">
+                    <i class="pi pi-check text-brand"></i> Verified Manufacturer Warranty
                   </h4>
-                  <p class="text-xs text-slate-400 m-0">
+                  <p class="text-xs text-ink-secondary m-0">
                     Backed by official manufacturer warranty coverage with full support and authorized repair network.
                   </p>
                 </div>
@@ -417,30 +404,30 @@
 
           @if (activeTab === 'specs') {
             <div class="overflow-x-auto">
-              <table class="w-full text-left text-sm text-slate-300 border-collapse">
+              <table class="w-full text-left text-sm text-ink-secondary border-collapse">
                 <tbody>
                   <tr class="border-b border-ocean-800">
-                    <th class="py-3 px-4 text-slate-400 font-semibold w-1/3 bg-ocean-950/40">Category</th>
-                    <td class="py-3 px-4 capitalize font-medium text-white">{{ productDetails.categoryName || productDetails.category }}</td>
+                    <th class="py-3 px-4 text-ink-secondary font-semibold w-1/3 bg-canvas/40">Category</th>
+                    <td class="py-3 px-4 capitalize font-medium text-ink">{{ productDetails.categoryName || productDetails.category }}</td>
                   </tr>
                   <tr class="border-b border-ocean-800">
-                    <th class="py-3 px-4 text-slate-400 font-semibold bg-ocean-950/40">SubCategory</th>
-                    <td class="py-3 px-4 capitalize font-medium text-cyan-300">{{ productDetails.subCategory || 'General' }}</td>
+                    <th class="py-3 px-4 text-ink-secondary font-semibold bg-canvas/40">SubCategory</th>
+                    <td class="py-3 px-4 capitalize font-medium text-brand">{{ productDetails.subCategory || 'General' }}</td>
                   </tr>
                   <tr class="border-b border-ocean-800">
-                    <th class="py-3 px-4 text-slate-400 font-semibold bg-ocean-950/40">Brand</th>
-                    <td class="py-3 px-4 font-medium text-white">{{ productDetails.brand || 'Generic' }}</td>
+                    <th class="py-3 px-4 text-ink-secondary font-semibold bg-canvas/40">Brand</th>
+                    <td class="py-3 px-4 font-medium text-ink">{{ productDetails.brand || 'Generic' }}</td>
                   </tr>
                   <tr class="border-b border-ocean-800">
-                    <th class="py-3 px-4 text-slate-400 font-semibold bg-ocean-950/40">Model / Slug</th>
-                    <td class="py-3 px-4 font-medium text-slate-300 font-mono text-xs">{{ productDetails.model || productDetails.id }}</td>
+                    <th class="py-3 px-4 text-ink-secondary font-semibold bg-canvas/40">Model / Slug</th>
+                    <td class="py-3 px-4 font-medium text-ink-secondary font-mono text-xs">{{ productDetails.model || productDetails.id }}</td>
                   </tr>
                   <tr class="border-b border-ocean-800">
-                    <th class="py-3 px-4 text-slate-400 font-semibold bg-ocean-950/40">Color Option</th>
-                    <td class="py-3 px-4 font-medium text-white">{{ selectedColor || productDetails.color || 'Standard' }}</td>
+                    <th class="py-3 px-4 text-ink-secondary font-semibold bg-canvas/40">Color Option</th>
+                    <td class="py-3 px-4 font-medium text-ink">{{ selectedColor || productDetails.color || 'Standard' }}</td>
                   </tr>
                   <tr>
-                    <th class="py-3 px-4 text-slate-400 font-semibold bg-ocean-950/40">Availability Status</th>
+                    <th class="py-3 px-4 text-ink-secondary font-semibold bg-canvas/40">Availability Status</th>
                     <td class="py-3 px-4 font-medium text-emerald-400">{{ (productDetails.quantity || 0) > 0 ? 'Ready to Ship' : 'Out of Stock' }}</td>
                   </tr>
                 </tbody>
@@ -449,16 +436,16 @@
           }
 
           @if (activeTab === 'shipping') {
-            <div class="space-y-4 text-sm text-slate-300">
-              <div class="p-4 rounded-2xl bg-ocean-950/60 border border-ocean-800">
-                <h4 class="text-sm font-bold text-white mb-1">Standard & Express Shipping</h4>
-                <p class="text-xs text-slate-400 mb-0">
+            <div class="space-y-4 text-sm text-ink-secondary">
+              <div class="p-4 rounded-2xl bg-canvas/60 border border-ocean-800">
+                <h4 class="text-sm font-bold text-ink mb-1">Standard & Express Shipping</h4>
+                <p class="text-xs text-ink-secondary mb-0">
                   Standard delivery typically takes 2 to 4 business days. Express next-day shipping is available at checkout for eligible metro locations.
                 </p>
               </div>
-              <div class="p-4 rounded-2xl bg-ocean-950/60 border border-ocean-800">
-                <h4 class="text-sm font-bold text-white mb-1">Hassle-Free Return Policy</h4>
-                <p class="text-xs text-slate-400 mb-0">
+              <div class="p-4 rounded-2xl bg-canvas/60 border border-ocean-800">
+                <h4 class="text-sm font-bold text-ink mb-1">Hassle-Free Return Policy</h4>
+                <p class="text-xs text-ink-secondary mb-0">
                   If you are not 100% satisfied with your purchase, you can return it within 30 days of delivery in original packaging for a full refund or replacement.
                 </p>
               </div>
@@ -473,8 +460,8 @@
           
           <!-- Left: Write a Review Form (lg:col-span-5) -->
           <div class="lg:col-span-5 bg-ocean-900/50 border border-ocean-800 rounded-3xl p-6 sm:p-8 backdrop-blur-md">
-            <h3 class="text-lg sm:text-xl font-bold text-white mb-4 flex items-center gap-2">
-              <i class="pi pi-comment text-cyan-400"></i>
+            <h3 class="text-lg sm:text-xl font-bold text-ink mb-4 flex items-center gap-2">
+              <i class="pi pi-comment text-brand"></i>
               <span>Write a Review</span>
             </h3>
 
@@ -482,7 +469,7 @@
               <form [formGroup]="reviewForm" (ngSubmit)="submitReview()" class="space-y-4">
                 <!-- Interactive Star Rating -->
                 <div>
-                  <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  <label class="block text-xs font-semibold text-ink-secondary uppercase tracking-wider mb-2">
                     Your Rating
                   </label>
                   <div class="flex items-center gap-2">
@@ -497,7 +484,7 @@
                         <i class="pi pi-star-fill"></i>
                       </button>
                     }
-                    <span class="text-xs font-bold text-slate-300 ml-2">
+                    <span class="text-xs font-bold text-ink-secondary ml-2">
                       {{ reviewForm.get('ratings')?.value }}/5 Stars
                     </span>
                   </div>
@@ -505,14 +492,14 @@
 
                 <!-- Review Textarea -->
                 <div>
-                  <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  <label class="block text-xs font-semibold text-ink-secondary uppercase tracking-wider mb-2">
                     Your Feedback
                   </label>
                   <textarea
                     formControlName="title"
                     rows="4"
                     placeholder="Share your detailed experience with this product..."
-                    class="w-full px-4 py-3 rounded-2xl bg-ocean-950/80 border border-ocean-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 resize-none"
+                    class="w-full px-4 py-3 rounded-2xl bg-canvas border border-line-strong text-sm text-ink placeholder-ink-muted focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 resize-none"
                   ></textarea>
                   @if (reviewForm.get('title')?.touched && reviewForm.get('title')?.invalid) {
                     <p class="text-xs text-rose-400 mt-1">Please enter a review of at least 3 characters.</p>
@@ -523,7 +510,7 @@
                 <button
                   type="submit"
                   [disabled]="submittingReview || reviewForm.invalid"
-                  class="w-full h-11 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-cyan-500/20 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
+                  class="w-full h-11 rounded-xl bg-brand hover:bg-brand-hover hover:from-cyan-400 hover:to-blue-500 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-cyan-500/20 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
                 >
                   @if (submittingReview) {
                     <i class="pi pi-spin pi-spinner text-xs"></i>
@@ -536,18 +523,18 @@
               </form>
             } @else {
               <div class="text-center py-8 space-y-3">
-                <div class="w-14 h-14 mx-auto rounded-full bg-ocean-800/80 border border-ocean-700 flex items-center justify-center text-cyan-400">
+                <div class="w-14 h-14 mx-auto rounded-full bg-ocean-800/80 border border-line-strong flex items-center justify-center text-brand">
                   <i class="pi pi-lock text-xl"></i>
                 </div>
-                <h4 class="text-sm font-bold text-white">Sign In to Leave Feedback</h4>
-                <p class="text-xs text-slate-400 max-w-xs mx-auto">
+                <h4 class="text-sm font-bold text-ink">Sign In to Leave Feedback</h4>
+                <p class="text-xs text-ink-secondary max-w-xs mx-auto">
                   Only verified members can leave verified ratings and reviews for our catalog items.
                 </p>
                 <a
                   routerLink="/login"
-                  class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-ocean-800 hover:bg-ocean-700 border border-ocean-600 text-xs font-bold text-white transition-colors"
+                  class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-ocean-800 hover:bg-ocean-700 border border-line-strong text-xs font-bold text-white transition-colors"
                 >
-                  <i class="pi pi-sign-in text-xs text-cyan-400"></i>
+                  <i class="pi pi-sign-in text-xs text-brand"></i>
                   <span>Log In to Your Account</span>
                 </a>
               </div>
@@ -557,9 +544,9 @@
           <!-- Right: Customer Reviews Listing (lg:col-span-7) -->
           <div class="lg:col-span-7 space-y-4">
             <div class="flex items-center justify-between">
-              <h3 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <h3 class="text-lg sm:text-xl font-bold text-ink flex items-center gap-2">
                 <span>Customer Reviews</span>
-                <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-ocean-800 border border-ocean-700 text-cyan-400">
+                <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-ocean-800 border border-line-strong text-brand">
                   {{ reviewsList.length }} Verified
                 </span>
               </h3>
@@ -567,17 +554,17 @@
 
             @if (reviewsList.length > 0) {
               <div class="space-y-3">
-                @for (rev of reviewsList; track rev._id) {
-                  <div class="p-5 rounded-2xl bg-ocean-900/40 border border-ocean-800/80 backdrop-blur-sm space-y-2.5 hover:border-ocean-700 transition-colors">
+                @for (rev of reviewsList; track (rev.id || rev._id)) {
+                  <div class="p-5 rounded-2xl bg-surface border border-line space-y-2.5 hover:border-line-strong transition-colors">
                     <div class="flex items-start justify-between gap-3">
                       <div class="flex items-center gap-3">
                         <!-- User Avatar Initials -->
-                        <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-white font-bold text-xs uppercase shadow-md shadow-cyan-500/20">
-                          {{ (rev.user.name || 'U').substring(0, 2) }}
+                        <div class="w-9 h-9 rounded-full bg-brand flex items-center justify-center text-white font-bold text-xs uppercase shadow-sm">
+                          {{ (rev.user?.name || 'U').substring(0, 2) }}
                         </div>
                         <div>
                           <div class="flex items-center gap-2">
-                            <span class="text-sm font-bold text-white capitalize">{{ rev.user.name || 'Anonymous User' }}</span>
+                            <span class="text-sm font-bold text-ink capitalize">{{ rev.user?.name || 'Anonymous User' }}</span>
                             <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center gap-1">
                               <i class="pi pi-check text-[8px]"></i> Verified
                             </span>
@@ -592,9 +579,9 @@
                           </div>
                         </div>
                       </div>
-                      <span class="text-xs text-slate-500">{{ rev.createdAt | date:'mediumDate' }}</span>
+                      <span class="text-xs text-ink-muted">{{ rev.createdAt | date:'mediumDate' }}</span>
                     </div>
-                    <p class="text-sm text-slate-300 leading-relaxed pl-12">
+                    <p class="text-sm text-ink-secondary leading-relaxed pl-12">
                       {{ rev.title }}
                     </p>
                   </div>
@@ -606,7 +593,7 @@
                       type="button"
                       (click)="loadMoreReviews()"
                       [disabled]="reviewsLoading"
-                      class="px-5 py-2.5 rounded-xl bg-ocean-900 hover:bg-ocean-800 border border-ocean-700 text-xs font-bold text-cyan-400 hover:text-cyan-300 transition-colors cursor-pointer"
+                      class="px-5 py-2.5 rounded-xl bg-ocean-900 hover:bg-ocean-800 border border-line-strong text-xs font-bold text-brand hover:text-brand transition-colors cursor-pointer"
                     >
                       @if (reviewsLoading) {
                         <i class="pi pi-spin pi-spinner mr-1.5"></i>
@@ -621,8 +608,8 @@
             } @else {
               <div class="text-center py-12 rounded-3xl bg-ocean-900/30 border border-dashed border-ocean-800 p-8 space-y-2">
                 <i class="pi pi-comments text-4xl text-slate-600 block mb-2"></i>
-                <h4 class="text-sm font-bold text-slate-300">No Reviews Yet</h4>
-                <p class="text-xs text-slate-500 max-w-sm mx-auto">
+                <h4 class="text-sm font-bold text-ink-secondary">No Reviews Yet</h4>
+                <p class="text-xs text-ink-muted max-w-sm mx-auto">
                   Be the first customer to share your thoughts and rate this product!
                 </p>
               </div>

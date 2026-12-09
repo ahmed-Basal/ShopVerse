@@ -34,7 +34,7 @@ router.put("/changeMyPassword", updateLoggedUserPassword);
 router.put("/updateMe", updateLoggedUserValidator, updateLoggedUserData);
 router.delete("/deleteMe", deleteLoggedUserData);
 
-router.use(authService.allowedTo("admin", "manager"));
+router.use(authService.allowedTo("admin"));
 router.put(
   "/changePassword/:id",
   changeUserPasswordValidator,

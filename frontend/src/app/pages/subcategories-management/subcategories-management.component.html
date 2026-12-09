@@ -2,11 +2,11 @@
   <!-- Header -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div>
-      <h1 class="text-2xl font-bold text-white tracking-tight">Sub-Categories Management</h1>
+      <h1 class="text-2xl font-bold text-ink tracking-tight">Sub-Categories Management</h1>
       <p class="text-xs text-ocean-300 mt-1">Organize and manage sub-level taxonomy under your product categories.</p>
     </div>
     <button (click)="openCreate()"
-            class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue to-cyan text-white text-xs font-semibold shadow-blue hover:opacity-95 transition-all flex items-center gap-2 cursor-pointer self-start sm:self-auto">
+            class="px-4 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold shadow-blue hover:opacity-95 transition-all flex items-center gap-2 cursor-pointer self-start sm:self-auto">
       <i class="pi pi-plus text-xs"></i>
       <span>Add Subcategory</span>
     </button>
@@ -25,7 +25,7 @@
       />
     </div>
     <div class="text-xs text-ocean-300">
-      Total: <span class="font-bold text-white">{{ filteredSubcategories.length }}</span>
+      Total: <span class="font-bold text-ink">{{ filteredSubcategories.length }}</span>
     </div>
   </div>
 
@@ -52,9 +52,9 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-ocean-700/50 text-ocean-100">
-            @for (sub of filteredSubcategories; track sub._id) {
+            @for (sub of filteredSubcategories; track (sub.id || sub._id)) {
               <tr class="hover:bg-ocean-700/40 transition-colors">
-                <td class="px-5 py-3 font-semibold text-white">
+                <td class="px-5 py-3 font-semibold text-ink">
                   {{ sub.name }}
                 </td>
                 <td class="px-5 py-3">
@@ -63,15 +63,15 @@
                   </span>
                 </td>
                 <td class="px-5 py-3 text-ocean-400 font-mono text-[11px]">
-                  {{ sub._id }}
+                  {{ sub.id || sub._id }}
                 </td>
                 <td class="px-5 py-3 text-right space-x-2">
                   <button (click)="openEdit(sub)"
-                          class="p-1.5 rounded-lg text-ocean-300 hover:text-white hover:bg-ocean-700 transition-colors cursor-pointer"
+                          class="p-1.5 rounded-lg text-ocean-300 hover:text-ink hover:bg-ocean-700 transition-colors cursor-pointer"
                           title="Edit">
                     <i class="pi pi-pencil text-xs"></i>
                   </button>
-                  <button (click)="deleteSubcategory(sub._id)"
+                  <button (click)="deleteSubcategory(sub.id || sub._id || '')"
                           class="p-1.5 rounded-lg text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-colors cursor-pointer"
                           title="Delete">
                     <i class="pi pi-trash text-xs"></i>
@@ -90,10 +90,10 @@
     <div class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="w-full max-w-md bg-ocean-800 border border-ocean-500 rounded-2xl shadow-card p-6 animate-slide-down">
         <div class="flex items-center justify-between pb-4 border-b border-ocean-500/50">
-          <h3 class="text-base font-bold text-white">
+          <h3 class="text-base font-bold text-ink">
             {{ isEditMode ? 'Edit Subcategory' : 'Add New Subcategory' }}
           </h3>
-          <button (click)="closeModal()" class="text-ocean-400 hover:text-white cursor-pointer">
+          <button (click)="closeModal()" class="text-ocean-400 hover:text-ink cursor-pointer">
             <i class="pi pi-times"></i>
           </button>
         </div>
@@ -115,8 +115,8 @@
               formControlName="category"
               class="w-full px-3 py-2 text-xs rounded-xl bg-ocean-900 border border-ocean-500/70 text-ocean-100 focus:outline-none focus:border-blue"
             >
-              @for (cat of categories; track cat._id) {
-                <option [value]="cat._id">{{ cat.name }}</option>
+              @for (cat of categories; track (cat.id || cat._id)) {
+                <option [value]="cat.id || cat._id">{{ cat.name }}</option>
               }
             </select>
           </div>

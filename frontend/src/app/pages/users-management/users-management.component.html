@@ -23,9 +23,9 @@
           </tr>
         </thead>
         <tbody>
-          @for (user of users; track user._id) {
+          @for (user of users; track (user.id || user._id)) {
           <tr>
-            <td class="user-id">{{ user._id | slice : -8 }}</td>
+            <td class="user-id">{{ (user.id || user._id) | slice : -8 }}</td>
             <td class="user-name">{{ user.name }}</td>
             <td>{{ user.email }}</td>
             <td>
@@ -51,7 +51,7 @@
             <td>
               <div class="action-buttons">
                 @if (user.role !== 'admin') {
-                <button class="action-btn delete-btn" (click)="deleteUser(user._id)" title="Deactivate User">
+                <button class="action-btn delete-btn" (click)="deleteUser(user.id || user._id || '')" title="Deactivate User">
                   <i class="pi pi-user-minus"></i>
                 </button>
                 } @else {

@@ -2,26 +2,26 @@
   @for (product of Products; track (product.id || product._id || $index)) {
     <div class="group relative flex flex-col rounded-2xl bg-ocean-800 border border-ocean-500/60 hover:border-blue/50 overflow-hidden shadow-card hover:shadow-card-hover transition-all duration-300 hover:-translate-y-1">
       <!-- Image area -->
-      <div class="relative w-full h-52 bg-white flex items-center justify-center p-4 overflow-hidden cursor-pointer"
+      <div class="relative w-full h-52 bg-frame border-b border-line flex items-center justify-center p-4 overflow-hidden cursor-pointer"
            [routerLink]="['/details', product.id || product._id]">
         <img
           #image
           [src]="(product.imageCover || product.image) | imageUrl"
-          (error)="image.src = '/assets/product-1.jpg'"
+          (error)="image.src = './assets/product-1.jpg'"
           [alt]="product.title || 'Product'"
           class="max-h-full max-w-full object-contain transition-transform duration-500 group-hover:scale-105"
         />
 
         <!-- Brand pill -->
         @if (product.brand) {
-          <span class="absolute top-3 left-3 px-2 py-0.5 rounded-md bg-ocean-900/80 backdrop-blur-md text-[10px] font-bold text-ocean-200 border border-ocean-500/50">
+          <span class="absolute top-3 left-3 px-2 py-0.5 rounded-md bg-surface/95 text-[11px] font-bold text-ink border border-line shadow-sm">
             {{ product.brand.name || product.brand }}
           </span>
         }
 
         <!-- Discount badge -->
         @if (product.discount) {
-          <span class="absolute bottom-3 left-3 px-2 py-0.5 rounded-md bg-red-500 text-white text-[10px] font-extrabold">
+          <span class="absolute bottom-3 left-3 px-2 py-0.5 rounded-md bg-rose-700 text-white text-[11px] font-extrabold">
             -{{ product.discount }}% OFF
           </span>
         }
@@ -30,9 +30,9 @@
         <button
           type="button"
           (click)="toggleWishlist(product, $event)"
-          class="absolute top-3 right-3 w-8 h-8 rounded-full bg-ocean-900/80 backdrop-blur-md border border-ocean-500/50 flex items-center justify-center transition-all hover:scale-110 cursor-pointer"
-          [class.text-red-500]="wishlistProductIds.has(product.id) || wishlistProductIds.has(product._id || '')"
-          [class.text-ocean-300]="!wishlistProductIds.has(product.id) && !wishlistProductIds.has(product._id || '')"
+          class="absolute top-3 right-3 w-8 h-8 rounded-full bg-surface/95 border border-line flex items-center justify-center transition-all hover:scale-110 cursor-pointer shadow-sm"
+          [class.text-rose-700]="wishlistProductIds.has(product.id) || wishlistProductIds.has(product._id || '')"
+          [class.text-ink-muted]="!wishlistProductIds.has(product.id) && !wishlistProductIds.has(product._id || '')"
         >
           <i class="pi"
              [class.pi-heart-fill]="wishlistProductIds.has(product.id) || wishlistProductIds.has(product._id || '')"
@@ -43,33 +43,33 @@
       <!-- Info Area -->
       <div class="flex-1 p-4 flex flex-col justify-between space-y-3">
         <div>
-          <div class="text-[11px] font-semibold text-ocean-300 truncate">
+          <div class="text-xs font-semibold text-ink-muted truncate">
             {{ product.categoryName || product.category?.name || product.category || 'General' }}
           </div>
-          <h3 class="text-sm font-bold text-white line-clamp-2 mt-1 group-hover:text-blue transition-colors cursor-pointer"
+          <h3 class="text-sm font-bold text-ink line-clamp-2 mt-1 group-hover:text-brand transition-colors cursor-pointer"
               [routerLink]="['/details', product.id || product._id]">
             {{ product.title || product.description }}
           </h3>
           <div class="flex items-center gap-1.5 mt-2">
-            <i class="pi pi-star-fill text-[11px] text-amber-400"></i>
-            <span class="text-xs font-bold text-ocean-100">{{ product.ratingsAverage || '4.5' }}</span>
+            <i class="pi pi-star-fill text-[11px] text-amber-600"></i>
+            <span class="text-xs font-bold text-ink tabular-nums">{{ product.ratingsAverage || '0' }}</span>
           </div>
         </div>
 
         <!-- Price & Action -->
-        <div class="pt-2 border-t border-ocean-600/40 flex items-center justify-between">
-          <div class="text-base font-extrabold text-white">
+        <div class="pt-2 border-t border-line flex items-center justify-between">
+          <div class="text-base font-extrabold text-ink tabular-nums">
             ${{ product.price }}
           </div>
 
           <button
             type="button"
             (click)="toggleCart(product)"
-            [class.bg-emerald-600]="product.isAddedToCart"
-            [class.hover:bg-red-500]="product.isAddedToCart"
-            [class.bg-blue]="!product.isAddedToCart"
-            [class.hover:bg-blue-hover]="!product.isAddedToCart"
-            class="group/btn px-3.5 py-1.5 rounded-xl text-white text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+            [class.bg-brand]="product.isAddedToCart"
+            [class.hover:bg-rose-700]="product.isAddedToCart"
+            [class.bg-ink]="!product.isAddedToCart"
+            [class.hover:bg-brand]="!product.isAddedToCart"
+            class="group/btn px-3.5 py-1.5 rounded-lg text-white text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
             [title]="product.isAddedToCart ? 'Click to remove from cart' : 'Add to cart'"
           >
             @if (product.isAddedToCart) {
@@ -97,7 +97,7 @@
     <div class="w-16 h-16 rounded-2xl bg-ocean-700/60 border border-ocean-500/50 flex items-center justify-center mx-auto mb-4">
       <i class="pi pi-search text-2xl text-ocean-300"></i>
     </div>
-    <h3 class="text-lg font-bold text-white mb-1">No products found</h3>
+    <h3 class="text-lg font-bold text-ink mb-1">No products found</h3>
     <p class="text-xs text-ocean-300 mb-5">
       No products to show @if (searchKey) { for "{{ searchKey }}" }
     </p>

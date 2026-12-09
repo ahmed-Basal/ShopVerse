@@ -242,6 +242,16 @@ export class DetailsComponent implements OnInit {
         this.reviewsPage = 1;
         this.loadProductReviews(false);
         this.submittingReview = false;
+        this._productsService.getDetails(this.id).subscribe({
+          next: (res: any) => {
+            const fetched = res.data?.product || res.data || res.product || res;
+            if (fetched && this.productDetails) {
+              this.productDetails.ratingsAverage = fetched.ratingsAverage;
+              this.productDetails.ratingsQuantity = fetched.ratingsQuantity;
+            }
+          },
+          error: () => {},
+        });
       },
       error: (err) => {
         this._toast.showError('Error', err.error?.message || 'Failed to post review. You might have already reviewed this product.');
@@ -266,8 +276,10 @@ export class DetailsComponent implements OnInit {
 
   addToCart(product: ProductModel): void {
     this._cartService.addToCart(product, this.selectedColor || 'Default', this.quantity || 1);
-    this.isAddedToCart = true;
-    product.isAddedToCart = true;
+    if (this._auth.authorized()) {
+      this.isAddedToCart = true;
+      product.isAddedToCart = true;
+    }
   }
 
   applyCoupon(): void {

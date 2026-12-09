@@ -28,7 +28,7 @@ router
   .get(getProducts)
   .post(
     authService.protectOrApiKey,
-    authService.allowedTo("admin"),
+    authService.allowedTo("admin", "manager"),
     uploadProductImages,
     resizeProductImages,
     createProductValidator,
@@ -39,7 +39,7 @@ router
   .get(getProductValidator, getProduct)
   .put(
     authService.protectOrApiKey,
-    authService.allowedTo("admin"),
+    authService.allowedTo("admin", "manager"),
     uploadProductImages,
     resizeProductImages,
     updateProductValidator,
@@ -55,7 +55,7 @@ router
 router.post(
   "/:id/apply-coupon",
   authService.protectOrApiKey,
-  authService.allowedTo("user"),
+  authService.allowedTo("user", "admin", "manager"),
   applyProductCoupon
 );
 

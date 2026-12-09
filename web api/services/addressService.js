@@ -19,7 +19,7 @@ exports.addAddress = asyncHandler(async (req, res, next) => {
   res.status(200).json({
     status: "success",
     message: "Address added successfully.",
-    data: addresses,
+    data: addresses.map((a) => ({ ...a, _id: a.id })),
   });
 });
 
@@ -39,7 +39,7 @@ exports.removeAddress = asyncHandler(async (req, res, next) => {
   res.status(200).json({
     status: "success",
     message: "Address removed successfully.",
-    data: addresses,
+    data: addresses.map((a) => ({ ...a, _id: a.id })),
   });
 });
 
@@ -49,7 +49,7 @@ exports.getLoggedUserAddresses = asyncHandler(async (req, res, next) => {
   res.status(200).json({
     status: "success",
     results: addresses.length,
-    data: addresses,
+    data: addresses.map((a) => ({ ...a, _id: a.id })),
   });
 });
 
@@ -78,6 +78,6 @@ exports.updateAddress = asyncHandler(async (req, res, next) => {
   res.status(200).json({
     status: "success",
     message: "Address updated successfully.",
-    data: addresses,
+    data: addresses.map((a) => ({ ...a, _id: a.id })),
   });
 });

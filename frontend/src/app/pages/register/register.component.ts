@@ -50,8 +50,8 @@ export class RegisterComponent {
     this.email = new FormControl('', [Validators.required, Validators.email]);
     this.password = new FormControl('', [
       Validators.required,
-      Validators.minLength(3),
-      Validators.maxLength(20),
+      Validators.minLength(6),
+      Validators.maxLength(64),
     ]);
     this.rePassword = new FormControl('', [
       Validators.required,
@@ -95,12 +95,9 @@ export class RegisterComponent {
         this.isRegisterd = true;
         if (response.token) {
           this._notifecationsService.showSuccess('success', 'success register');
-          localStorage.setItem('token', response.token);
           const userName = response.data?.name || '';
           const userRole = response.data?.role || 'user';
-          this._userData.userName.next(userName);
-          localStorage.setItem('username', userName);
-          localStorage.setItem('userRole', userRole);
+          this._authService.saveSession(response.token, userName, userRole);
           this._router.navigate(['home']);
         }
       },

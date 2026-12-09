@@ -7,8 +7,8 @@ fs.mkdirSync(OUT_DIR, { recursive: true });
 
 const BASE_URL = 'http://localhost:4200';
 
-async function snap(page, filename, route, waitMs = 1200) {
-  await page.goto(`${BASE_URL}${route}`, { waitUntil: 'load' });
+async function snap(page, filename, route, waitMs = 1000) {
+  await page.goto(`${BASE_URL}${route}`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(waitMs);
   await page.screenshot({ path: path.join(OUT_DIR, filename), fullPage: false });
   console.log(`Captured ${filename} (${route})`);
@@ -70,10 +70,28 @@ async function login(page, email, password) {
   const userCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const userPage = await userCtx.newPage();
   await login(userPage, 'ahmed@gmail.com', 'userpassword123');
-  await snap(userPage, '11-cart.png', '/cart', 1200);
-  await snap(userPage, '12-wishlist.png', '/wishlist', 1200);
-  await snap(userPage, '13-profile.png', '/profile', 1200);
-  await snap(userPage, '14-orders.png', '/orders', 1200);
+
+  // Ensure Cart has at least one item for a rich screenshot
+  await userPage.goto(`${BASE_URL}/cart`, { waitUntil: 'networkidle' });
+  await userPage.waitForTimeout(800);
+  if (await userPage.getByText(/cart is empty/i).count() > 0) {
+    await userPage.goto(`${BASE_URL}/products`, { waitUntil: 'networkidle' });
+    await userPage.locator('app-card').getByRole('button', { name: /add to cart/i }).first().click();
+    await userPage.waitForTimeout(800);
+  }
+  await snap(userPage, '11-cart.png', '/cart', 1000);
+
+  // Ensure Wishlist has at least one item for a rich screenshot
+  await userPage.goto(`${BASE_URL}/wishlist`, { waitUntil: 'networkidle' });
+  await userPage.waitForTimeout(800);
+  if (await userPage.getByText(/wishlist is empty/i).count() > 0) {
+    await userPage.goto(`${BASE_URL}/home`, { waitUntil: 'networkidle' });
+    await userPage.locator('button[title="Toggle Wishlist"]').first().click();
+    await userPage.waitForTimeout(800);
+  }
+  await snap(userPage, '12-wishlist.png', '/wishlist', 1000);
+  await snap(userPage, '13-profile.png', '/profile', 1000);
+  await snap(userPage, '14-orders.png', '/orders', 1000);
   await userCtx.close();
 
   // 3. Admin Dashboard

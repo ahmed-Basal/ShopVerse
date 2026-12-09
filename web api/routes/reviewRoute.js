@@ -26,7 +26,7 @@ router
   .get(createFilterObj, getReviews)
   .post(
     authService.protectOrApiKey,
-    authService.allowedTo("user"),
+    authService.allowedTo("user", "admin", "manager"),
     setProductIdToBody,
     createReviewValidator,
     createReview,
@@ -36,7 +36,7 @@ router
   .get(getReviewValidator, getReview)
   .put(
     authService.protectOrApiKey,
-    authService.allowedTo("user"),
+    authService.allowedTo("user", "admin", "manager"),
     updateReviewValidator,
     updateReview,
   )

@@ -11,7 +11,7 @@ const {
 
 const router = express.Router();
 
-router.use(authService.protectOrApiKey, authService.allowedTo("user"));
+router.use(authService.protectOrApiKey, authService.allowedTo("user", "admin", "manager"));
 
 router.route("/").post(addAddress).get(getLoggedUserAddresses);
 

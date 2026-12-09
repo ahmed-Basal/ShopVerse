@@ -81,6 +81,7 @@ const cartInclude = {
 
 exports.addProductToCart = asyncHandler(async (req, res, next) => {
   const { productId, color, quantity = 1 } = req.body;
+  if (!productId) return next(new ApiError("productId is required", 400));
   const qty = Math.max(1, parseInt(quantity, 10) || 1);
 
   const product = await prisma.product.findUnique({ where: { id: productId } });
@@ -228,7 +229,10 @@ exports.clearCart = asyncHandler(async (req, res, next) => {
 });
 
 exports.updateCartItemQuantity = asyncHandler(async (req, res, next) => {
-  const { quantity } = req.body;
+  const qty = parseInt(req.body.quantity, 10);
+  if (Number.isNaN(qty) || qty < 1) {
+    return next(new ApiError("Quantity must be at least 1", 400));
+  }
   const { itemId } = req.params;
 
   const cart = await prisma.cart.findUnique({
@@ -242,7 +246,7 @@ exports.updateCartItemQuantity = asyncHandler(async (req, res, next) => {
   );
   if (!targetItem) return next(new ApiError(`There is no item for this id: ${itemId}`, 404));
 
-  await prisma.cartItem.update({ where: { id: targetItem.id }, data: { quantity } });
+  await prisma.cartItem.update({ where: { id: targetItem.id }, data: { quantity: qty } });
 
   const updatedCart = await prisma.cart.findUnique({
     where: { userId: req.user.id },
@@ -252,7 +256,7 @@ exports.updateCartItemQuantity = asyncHandler(async (req, res, next) => {
 
   const finalCart = await prisma.cart.update({
     where: { userId: req.user.id },
-    data: { totalCartPrice: total },
+    data: { totalCartPrice: total, totalPriceAfterDiscount: null },
     include: cartInclude,
   });
 
@@ -266,9 +270,12 @@ exports.updateCartItemQuantity = asyncHandler(async (req, res, next) => {
 
 exports.applyCoupon = asyncHandler(async (req, res, next) => {
   const { coupon } = req.body;
+  if (!coupon || typeof coupon !== "string" || !coupon.trim()) {
+    return next(new ApiError("Coupon code is required", 400));
+  }
 
-  const couponDoc = await prisma.coupon.findUnique({
-    where: { name: coupon },
+  const couponDoc = await prisma.coupon.findFirst({
+    where: { name: { equals: coupon.trim(), mode: "insensitive" } },
   });
 
   if (!couponDoc || couponDoc.expire < new Date()) {

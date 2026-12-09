@@ -22,6 +22,7 @@ import { ResetPasswordResponseModel } from '../models/auth/reset-password-respon
 })
 export class AuthService {
   isLoggedIn$ = new BehaviorSubject<boolean>(this.authorized());
+  userRole$ = new BehaviorSubject<string>(this.getUserRole());
   constructor(
     private _httpClient: HttpClient,
     private router: Router,
@@ -46,6 +47,7 @@ export class AuthService {
             if (user.name) localStorage.setItem('username', user.name);
           }
           this._userData.userName.next(user.name);
+          this.userRole$.next(user.role);
         }
       })
     );
@@ -58,6 +60,7 @@ export class AuthService {
       localStorage.setItem('userRole', role);
     }
     this._userData.userName.next(username);
+    this.userRole$.next(role);
     this.isLoggedIn$.next(true);
     this._cart.syncCartCount();
   }
@@ -100,6 +103,10 @@ export class AuthService {
   isAdmin(): boolean {
     const role = this.getUserRole();
     return role === 'admin' || role === 'manager';
+  }
+
+  isSuperAdmin(): boolean {
+    return this.getUserRole() === 'admin';
   }
 
   private resetEmail: string = '';
@@ -145,6 +152,7 @@ export class AuthService {
     }
     this._userData.userName.next('');
     this._cart.countOfCart.next(0);
+    this.userRole$.next('user');
     this.isLoggedIn$.next(false);
     this.router.navigate(['/login']);
   }

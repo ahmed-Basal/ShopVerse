@@ -3,6 +3,39 @@ const asyncHandler = require("express-async-handler");
 const ApiError = require("../utils/apiError");
 const prisma = require("../config/prismaClient");
 
+const formatOrder = (order) => {
+  if (!order) return null;
+  const baseUrl = process.env.BASE_URL || "http://localhost:8000";
+  const items = (order.orderItems || []).map((item) => {
+    const raw = item.product?.imageCover || "";
+    const imageCover =
+      raw && (raw.startsWith("http") || raw.startsWith("data:"))
+        ? raw
+        : raw
+        ? `${baseUrl}/products/${raw}`
+        : "";
+    return {
+      ...item,
+      _id: item.id,
+      product: item.product
+        ? { ...item.product, _id: item.product.id || item.productId, imageCover }
+        : null,
+    };
+  });
+  return {
+    ...order,
+    _id: order.id,
+    orderItems: items,
+    cartItems: items,
+    shippingAddress: {
+      details: order.shippingDetails,
+      phone: order.shippingPhone,
+      city: order.shippingCity,
+      postalCode: order.shippingPostalCode,
+    },
+  };
+};
+
 exports.createCashOrder = asyncHandler(async (req, res, next) => {
   const taxPrice = 0;
   const shippingPrice = 0;
@@ -11,7 +44,12 @@ exports.createCashOrder = asyncHandler(async (req, res, next) => {
     where: { id: req.params.cartId },
     include: { cartItems: { include: { product: true } } },
   });
-  if (!cart) return next(new ApiError(`There is no such cart with id ${req.params.cartId}`, 404));
+  if (!cart || cart.userId !== req.user.id) {
+    return next(new ApiError(`There is no such cart with id ${req.params.cartId}`, 404));
+  }
+  if (!cart.cartItems || cart.cartItems.length === 0) {
+    return next(new ApiError("Your cart is empty", 400));
+  }
 
   const cartPrice = cart.totalPriceAfterDiscount ?? cart.totalCartPrice;
   const totalOrderPrice = cartPrice + taxPrice + shippingPrice;
@@ -52,7 +90,7 @@ exports.createCashOrder = asyncHandler(async (req, res, next) => {
   // Delete cart
   await prisma.cart.delete({ where: { id: req.params.cartId } });
 
-  res.status(201).json({ status: "success", data: order });
+  res.status(201).json({ status: "success", data: formatOrder(order) });
 });
 
 exports.filterOrderForLoggedUser = asyncHandler(async (req, res, next) => {
@@ -81,7 +119,7 @@ exports.findAllOrders = asyncHandler(async (req, res) => {
   ]);
 
   const paginationResult = { currentPage: page, limit, numberOfPages: Math.ceil(total / limit) };
-  res.status(200).json({ results: orders.length, paginationResult, data: orders });
+  res.status(200).json({ results: orders.length, paginationResult, data: orders.map(formatOrder) });
 });
 
 exports.findSpecificOrder = asyncHandler(async (req, res, next) => {
@@ -93,7 +131,7 @@ exports.findSpecificOrder = asyncHandler(async (req, res, next) => {
     },
   });
   if (!order) return next(new ApiError(`No order for this id ${req.params.id}`, 404));
-  res.status(200).json({ data: order });
+  res.status(200).json({ data: formatOrder(order) });
 });
 
 exports.updateOrderToPaid = asyncHandler(async (req, res, next) => {
@@ -102,7 +140,7 @@ exports.updateOrderToPaid = asyncHandler(async (req, res, next) => {
       where: { id: req.params.id },
       data: { isPaid: true, paidAt: new Date() },
     });
-    res.status(200).json({ status: "success", data: order });
+    res.status(200).json({ status: "success", data: formatOrder(order) });
   } catch (err) {
     if (err.code === "P2025") return next(new ApiError(`No order for this id ${req.params.id}`, 404));
     throw err;
@@ -115,7 +153,7 @@ exports.updateOrderToDelivered = asyncHandler(async (req, res, next) => {
       where: { id: req.params.id },
       data: { isDelivered: true, deliveredAt: new Date() },
     });
-    res.status(200).json({ status: "success", data: order });
+    res.status(200).json({ status: "success", data: formatOrder(order) });
   } catch (err) {
     if (err.code === "P2025") return next(new ApiError(`No order for this id ${req.params.id}`, 404));
     throw err;
@@ -123,11 +161,25 @@ exports.updateOrderToDelivered = asyncHandler(async (req, res, next) => {
 });
 
 exports.checkoutSession = asyncHandler(async (req, res, next) => {
+  if (!process.env.STRIPE_SECRET || process.env.STRIPE_SECRET.includes("your_")) {
+    return next(
+      new ApiError(
+        "Stripe checkout is not configured in this environment. Please use Cash on Delivery.",
+        503
+      )
+    );
+  }
+
   const cart = await prisma.cart.findUnique({
     where: { id: req.params.cartId },
     include: { cartItems: { include: { product: true } } },
   });
-  if (!cart) return next(new ApiError(`There is no such cart with id ${req.params.cartId}`, 404));
+  if (!cart || cart.userId !== req.user.id) {
+    return next(new ApiError(`There is no such cart with id ${req.params.cartId}`, 404));
+  }
+  if (!cart.cartItems || cart.cartItems.length === 0) {
+    return next(new ApiError("Your cart is empty", 400));
+  }
 
   const cartPrice = cart.totalPriceAfterDiscount ?? cart.totalCartPrice;
   const discountRatio = cart.totalPriceAfterDiscount
@@ -146,19 +198,29 @@ exports.checkoutSession = asyncHandler(async (req, res, next) => {
     quantity: item.quantity,
   }));
 
-  const session = await stripe.checkout.sessions.create({
-    line_items,
-    mode: "payment",
-    success_url: `http://localhost:4200/orders`,
-    cancel_url: `http://localhost:4200/cart`,
-    customer_email: req.user.email,
-    client_reference_id: req.params.cartId,
-    metadata: {
-      details: req.body.shippingAddress?.details || "",
-      phone: req.body.shippingAddress?.phone || "",
-      city: req.body.shippingAddress?.city || "",
-    },
-  });
+  let session;
+  try {
+    session = await stripe.checkout.sessions.create({
+      line_items,
+      mode: "payment",
+      success_url: `http://localhost:4200/orders?stripe=true`,
+      cancel_url: `http://localhost:4200/cart`,
+      customer_email: req.user.email,
+      client_reference_id: req.params.cartId,
+      metadata: {
+        details: req.body.shippingAddress?.details || "",
+        phone: req.body.shippingAddress?.phone || "",
+        city: req.body.shippingAddress?.city || "",
+      },
+    });
+  } catch (err) {
+    return next(
+      new ApiError(
+        "Stripe checkout is unavailable in this environment. Please use Cash on Delivery.",
+        503
+      )
+    );
+  }
 
   res.status(200).json({ status: "success", session });
 });

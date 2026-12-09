@@ -41,7 +41,7 @@ router.get(
         ordersCount,
         categoriesCount,
         totalRevenue: revenueResult._sum.totalOrderPrice || 0,
-        recentOrders,
+        recentOrders: recentOrders.map((o) => ({ ...o, _id: o.id })),
       },
     });
   })

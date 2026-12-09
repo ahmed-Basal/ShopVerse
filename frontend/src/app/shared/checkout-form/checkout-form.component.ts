@@ -21,9 +21,9 @@ export class CheckoutFormComponent implements OnInit {
       details: new FormControl('', [Validators.required]),
       phone: new FormControl('', [
         Validators.required,
-        Validators.pattern(/^01[0125][0-9]{8}$/) // Egyptian mobile number validation
+        Validators.pattern(/^(\+?[0-9]{10,15}|01[0125][0-9]{8})$/)
       ]),
-      paymentMethod: new FormControl('card', [Validators.required])
+      paymentMethod: new FormControl('cash', [Validators.required])
     });
   }
 

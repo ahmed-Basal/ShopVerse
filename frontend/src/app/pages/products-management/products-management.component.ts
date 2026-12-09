@@ -98,7 +98,7 @@ export class ProductsManagementComponent implements OnInit {
 
   openEditForm(product: any): void {
     this.isEditMode = true;
-    this.currentProductId = product._id;
+    this.currentProductId = product.id || product._id;
     this.showForm = true;
     this.coverImageFile = null;
     this.coverImageUrl = '';
@@ -107,14 +107,16 @@ export class ProductsManagementComponent implements OnInit {
     this.galleryUrlInput = '';
     this.loading = true;
 
-    this._productsService.getDetails(product._id).subscribe({
+    this._productsService.getDetails(this.currentProductId).subscribe({
       next: (res) => {
-        const fetchedProd = res.data;
+        const fetchedProd: any = res.data || res.product || res;
         const categoryId =
-          fetchedProd.category && typeof fetchedProd.category === 'object'
-            ? (fetchedProd.category as any)._id
-            : fetchedProd.category || '';
-        const colorsStr = fetchedProd.colors ? fetchedProd.colors.join(', ') : '';
+          fetchedProd.categoryId ||
+          fetchedProd.categoryObj?.id ||
+          (fetchedProd.category && typeof fetchedProd.category === 'object'
+            ? fetchedProd.category.id || fetchedProd.category._id
+            : '');
+        const colorsStr = Array.isArray(fetchedProd.colors) ? fetchedProd.colors.join(', ') : '';
 
         this.productForm.patchValue({
           title: fetchedProd.title,
@@ -208,6 +210,8 @@ export class ProductsManagementComponent implements OnInit {
 
     if (priceAfterDiscount !== null && priceAfterDiscount !== undefined && priceAfterDiscount !== '') {
       formData.append('priceAfterDiscount', priceAfterDiscount);
+    } else if (this.isEditMode) {
+      formData.append('priceAfterDiscount', '');
     }
 
     const colorsStr = this.productForm.get('colors')?.value || '';

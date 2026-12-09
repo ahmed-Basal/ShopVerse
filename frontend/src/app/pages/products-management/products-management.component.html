@@ -66,8 +66,8 @@
           <label for="category">Category <span class="required-star">*</span></label>
           <select id="category" formControlName="category">
             <option value="" disabled selected>Select a Category</option>
-            @for (cat of categories; track cat._id) {
-            <option [value]="cat._id">{{ cat.name }}</option>
+            @for (cat of categories; track (cat.id || cat._id)) {
+            <option [value]="cat.id || cat._id">{{ cat.name }}</option>
             }
           </select>
           @if (productForm.get('category')?.touched && productForm.get('category')?.invalid) {
@@ -193,7 +193,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (prod of products; track prod._id) {
+          @for (prod of products; track (prod.id || prod._id)) {
           <tr>
             <td>
               <img [src]="prod.imageCover | imageUrl" alt="img" class="prod-thumbnail" />
@@ -219,7 +219,7 @@
                 <button class="action-btn edit-btn" (click)="openEditForm(prod)" title="Edit product">
                   <i class="pi pi-pencil"></i>
                 </button>
-                <button class="action-btn delete-btn" (click)="deleteProduct(prod._id)" title="Delete product">
+                <button class="action-btn delete-btn" (click)="deleteProduct(prod.id || prod._id)" title="Delete product">
                   <i class="pi pi-trash"></i>
                 </button>
               </div>

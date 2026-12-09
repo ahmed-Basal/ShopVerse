@@ -16,10 +16,10 @@ const router = express.Router();
 router.use(authService.protectOrApiKey);
 
 router.route("/checkout-session/:cartId")
-  .get(authService.allowedTo("user"), checkoutSession)
-  .post(authService.allowedTo("user"), checkoutSession);
+  .get(authService.allowedTo("user", "admin", "manager"), checkoutSession)
+  .post(authService.allowedTo("user", "admin", "manager"), checkoutSession);
 
-router.route("/:cartId").post(authService.allowedTo("user"), createCashOrder);
+router.route("/:cartId").post(authService.allowedTo("user", "admin", "manager"), createCashOrder);
 router.get(
   "/",
   authService.allowedTo("user", "admin", "manager"),

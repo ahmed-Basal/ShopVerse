@@ -109,11 +109,15 @@ export class CartService {
   clearCart(): Observable<void> {
     return this._httpClient.delete<void>(API_ENDPOINTS.CART).pipe(
       tap(() => {
-        this.countOfCart.next(0);
-        this.cartId.next('');
-        this.cartProductIds = [];
+        this.resetLocalCartState();
       })
     );
+  }
+
+  resetLocalCartState(): void {
+    this.countOfCart.next(0);
+    this.cartId.next('');
+    this.cartProductIds = [];
   }
 
   isAddedToCart(product: ProductModel): boolean {

@@ -23,9 +23,9 @@
           </tr>
         </thead>
         <tbody>
-          @for (order of orders; track order._id) {
+          @for (order of orders; track (order.id || order._id)) {
           <tr>
-            <td class="order-id">{{ order._id | slice : -8 }}</td>
+            <td class="order-id">{{ (order.id || order._id) | slice : -8 }}</td>
             <td>
               <div class="customer-info">
                 <span class="customer-name">{{ order.user?.name || 'N/A' }}</span>
@@ -61,12 +61,12 @@
             <td>
               <div class="action-buttons">
                 @if (!order.isPaid) {
-                <button class="action-btn pay-btn" (click)="markAsPaid(order._id)" title="Mark as Paid">
+                <button class="action-btn pay-btn" (click)="markAsPaid(order.id || order._id)" title="Mark as Paid">
                   <i class="pi pi-money-bill"></i> Pay
                 </button>
                 }
                 @if (order.isPaid && !order.isDelivered) {
-                <button class="action-btn deliver-btn" (click)="markAsDelivered(order._id)" title="Mark as Delivered">
+                <button class="action-btn deliver-btn" (click)="markAsDelivered(order.id || order._id)" title="Mark as Delivered">
                   <i class="pi pi-send"></i> Deliver
                 </button>
                 }

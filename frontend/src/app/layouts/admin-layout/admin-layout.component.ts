@@ -13,6 +13,8 @@ import { UserDataService } from '../../core/service/user-data.service';
 })
 export class AdminLayoutComponent {
   username: string = '';
+  userRole: string = 'admin';
+  isSuperAdmin: boolean = false;
   sidebarOpen: boolean = typeof window !== 'undefined' ? window.innerWidth >= 768 : true;
 
   constructor(
@@ -21,6 +23,10 @@ export class AdminLayoutComponent {
     private router: Router
   ) {
     this._userData.userName.subscribe((name) => (this.username = name));
+    this._auth.userRole$.subscribe((role) => {
+      this.userRole = role || 'admin';
+      this.isSuperAdmin = role === 'admin';
+    });
   }
 
   toggleSidebar(): void {

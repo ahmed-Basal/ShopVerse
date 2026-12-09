@@ -58,9 +58,9 @@
           </tr>
         </thead>
         <tbody>
-          @for (order of stats.recentOrders; track order._id) {
+          @for (order of stats.recentOrders; track (order.id || order._id)) {
           <tr>
-            <td class="order-id">{{ order._id | slice : -8 }}</td>
+            <td class="order-id">{{ (order.id || order._id) | slice : -8 }}</td>
             <td>{{ order.user?.name || 'N/A' }}</td>
             <td class="price">${{ order.totalOrderPrice | number : '1.2-2' }}</td>
             <td>

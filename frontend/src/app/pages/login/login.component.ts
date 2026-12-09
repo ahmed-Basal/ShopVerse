@@ -35,8 +35,8 @@ export class LoginComponent {
     this.email = new FormControl('', [Validators.required, Validators.email]);
     this.password = new FormControl('', [
       Validators.required,
-      Validators.minLength(3),
-      Validators.maxLength(20),
+      Validators.minLength(6),
+      Validators.maxLength(64),
     ]);
   }
 

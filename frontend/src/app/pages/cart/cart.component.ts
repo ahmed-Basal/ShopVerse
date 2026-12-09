@@ -3,8 +3,9 @@ import { Component, OnInit } from '@angular/core';
 import { ButtonModule } from 'primeng/button';
 import { DataViewModule } from 'primeng/dataview';
 import { TagModule } from 'primeng/tag';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { CartService } from '../../core/service/cart.service';
+import { OrdersService } from '../../core/service/orders.service';
 import { NotifecationsService } from '../../core/service/notifecations.service';
 import { CheckoutFormComponent } from '../../shared/checkout-form/checkout-form.component';
 
@@ -32,7 +33,9 @@ export class CartComponent implements OnInit {
 
   constructor(
     private _cartService: CartService,
-    private _notifecationsService: NotifecationsService
+    private _ordersService: OrdersService,
+    private _notifecationsService: NotifecationsService,
+    private _router: Router
   ) {}
 
   ngOnInit(): void {
@@ -46,7 +49,7 @@ export class CartComponent implements OnInit {
         this.cartItems = res.data?.cartItems || [];
         this.totalCartPrice = res.data?.totalCartPrice || 0;
         this.totalPriceAfterDiscount = res.data?.totalPriceAfterDiscount || 0;
-        this.cartId = res.data?._id || '';
+        this.cartId = res.data?._id || res.data?.id || '';
         this.loading = false;
       },
       error: (err) => {
@@ -120,17 +123,15 @@ export class CartComponent implements OnInit {
     this.loading = true;
 
     if (event.paymentMethod === 'cash') {
-      const http = (this._cartService as any)._httpClient;
-      http.post(`http://localhost:8000/api/v1/orders/${this.cartId}`, {
-        shippingAddress: event.shippingAddress
-      }).subscribe({
+      this._ordersService.createCashOrder(this.cartId, event.shippingAddress).subscribe({
         next: () => {
           this._notifecationsService.showSuccess('Success', 'Order placed successfully! We will contact you soon.');
           this.cartItems = [];
           this.totalCartPrice = 0;
           this.totalPriceAfterDiscount = 0;
-          this._cartService.countOfCart.next(0);
+          this._cartService.resetLocalCartState();
           this.loading = false;
+          this._router.navigate(['/orders']);
         },
         error: (err: any) => {
           this._notifecationsService.showError('Error', err.error?.message || 'Failed to place cash order.');
@@ -138,13 +139,10 @@ export class CartComponent implements OnInit {
         }
       });
     } else {
-      const http = (this._cartService as any)._httpClient;
-      http.post(`http://localhost:8000/api/v1/orders/checkout-session/${this.cartId}`, {
-        shippingAddress: event.shippingAddress
-      }).subscribe({
+      this._ordersService.createCheckoutSession(this.cartId, event.shippingAddress).subscribe({
         next: (res: any) => {
           if (res.session && res.session.url) {
-            this._cartService.countOfCart.next(0);
+            this._cartService.resetLocalCartState();
             window.location.href = res.session.url;
           } else {
             this._notifecationsService.showError('Error', 'Failed to generate Stripe checkout session.');

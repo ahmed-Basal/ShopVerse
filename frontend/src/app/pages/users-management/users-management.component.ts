@@ -39,6 +39,7 @@ export class UsersManagementComponent implements OnInit {
   }
 
   deleteUser(id: string): void {
+    if (!id) return;
     if (confirm('Are you sure you want to deactivate/delete this user?')) {
       this.loading = true;
       this._dashboardService.deleteUser(id).subscribe({

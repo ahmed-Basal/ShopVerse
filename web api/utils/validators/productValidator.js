@@ -35,12 +35,12 @@ exports.createProductValidator = [
     .isLength({ max: 32 })
     .withMessage("Too long price"),
   check("priceAfterDiscount")
-    .optional()
+    .optional({ checkFalsy: true })
     .isNumeric()
     .withMessage("Product priceAfterDiscount must be a number")
     .toFloat()
     .custom((value, { req }) => {
-      if (req.body.price <= value) {
+      if (Number(req.body.price) <= value) {
         throw new Error("priceAfterDiscount must be lower than price");
       }
       return true;
@@ -71,12 +71,8 @@ exports.createProductValidator = [
   check("brand").optional(),
   check("ratingsAverage")
     .optional()
-    .isNumeric()
-    .withMessage("ratingsAverage must be a number")
-    .isLength({ min: 1 })
-    .withMessage("Rating must be above or equal 1.0")
-    .isLength({ max: 5 })
-    .withMessage("Rating must be below or equal 5.0"),
+    .isFloat({ min: 1, max: 5 })
+    .withMessage("Rating must be between 1.0 and 5.0"),
   check("ratingsQuantity")
     .optional()
     .isNumeric()

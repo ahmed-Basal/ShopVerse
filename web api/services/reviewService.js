@@ -16,7 +16,7 @@ exports.createReview = asyncHandler(async (req, res, next) => {
   // Recalculate average ratings
   await updateProductRatings(review.productId);
 
-  res.status(201).json({ data: review });
+  res.status(201).json({ data: { ...review, _id: review.id } });
 });
 
 exports.getReviews = asyncHandler(async (req, res) => {
@@ -37,7 +37,11 @@ exports.getReviews = asyncHandler(async (req, res) => {
   ]);
 
   const paginationResult = { currentPage: page, limit, numberOfPages: Math.ceil(total / limit) };
-  res.status(200).json({ results: reviews.length, paginationResult, data: reviews });
+  res.status(200).json({
+    results: reviews.length,
+    paginationResult,
+    data: reviews.map((r) => ({ ...r, _id: r.id })),
+  });
 });
 
 exports.getReview = asyncHandler(async (req, res, next) => {
@@ -46,7 +50,7 @@ exports.getReview = asyncHandler(async (req, res, next) => {
     include: { user: { select: { name: true } } },
   });
   if (!review) return next(new ApiError(`No review for this id ${req.params.id}`, 404));
-  res.status(200).json({ data: review });
+  res.status(200).json({ data: { ...review, _id: review.id } });
 });
 
 exports.updateReview = asyncHandler(async (req, res, next) => {
@@ -60,7 +64,7 @@ exports.updateReview = asyncHandler(async (req, res, next) => {
       include: { user: { select: { name: true } } },
     });
     await updateProductRatings(review.productId);
-    res.status(200).json({ data: review });
+    res.status(200).json({ data: { ...review, _id: review.id } });
   } catch (err) {
     if (err.code === "P2025") return next(new ApiError(`No review for this id ${req.params.id}`, 404));
     throw err;
@@ -80,7 +84,9 @@ exports.deleteReview = asyncHandler(async (req, res, next) => {
 
 // Middleware to set productId from params
 exports.setProductIdToBody = (req, res, next) => {
-  if (!req.body.productId) req.body.productId = req.params.productId;
+  if (!req.body.productId) req.body.productId = req.params.productId || req.body.product;
+  if (!req.body.product) req.body.product = req.body.productId;
+  if (!req.body.user && req.user) req.body.user = req.user.id;
   next();
 };
 

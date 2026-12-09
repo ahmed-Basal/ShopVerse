@@ -69,21 +69,20 @@ exports.updateUserValidator = [
       return true;
     }),
   check("email")
-    .notEmpty()
-    .withMessage("Email required")
+    .optional()
     .isEmail()
     .withMessage("Invalid email address")
-    .custom((val) =>
+    .custom((val, { req }) =>
       prisma.user.findUnique({ where: { email: val } }).then((user) => {
-        if (user) {
+        if (user && user.id !== req.params.id) {
           return Promise.reject(new Error("E-mail already in use"));
         }
       }),
     ),
   check("phone")
-    .optional()
-    .isMobilePhone(["ar-EG", "ar-SA"])
-    .withMessage("Invalid phone number only accepted Egy and SA Phone numbers"),
+    .optional({ checkFalsy: true })
+    .matches(/^\+?[0-9]{8,15}$/)
+    .withMessage("Invalid phone number"),
 
   check("profileImg").optional(),
   check("role").optional(),
@@ -135,21 +134,20 @@ exports.updateLoggedUserValidator = [
       return true;
     }),
   check("email")
-    .notEmpty()
-    .withMessage("Email required")
+    .optional()
     .isEmail()
     .withMessage("Invalid email address")
-    .custom((val) =>
+    .custom((val, { req }) =>
       prisma.user.findUnique({ where: { email: val } }).then((user) => {
-        if (user) {
+        if (user && user.id !== req.user.id) {
           return Promise.reject(new Error("E-mail already in use"));
         }
       }),
     ),
   check("phone")
-    .optional()
-    .isMobilePhone(["ar-EG", "ar-SA"])
-    .withMessage("Invalid phone number only accepted Egy and SA Phone numbers"),
+    .optional({ checkFalsy: true })
+    .matches(/^\+?[0-9]{8,15}$/)
+    .withMessage("Invalid phone number"),
 
   validatorMiddleware,
 ];

@@ -1,126 +1,12 @@
 import { Routes } from '@angular/router';
 import { adminGuard } from './core/guards/admin.guard';
+import { superAdminGuard } from './core/guards/super-admin.guard';
 import { authGuard } from './core/guards/auth.guard';
 import { myDetailsResolver } from './core/guards/my-details.resolver';
 import { registerGuard } from './core/guards/register.guard';
 
 export const routes: Routes = [
-  // ── Authentication Layout & Child Pages ──
-  {
-    path: '',
-    loadComponent: () =>
-      import('./layouts/auth-layout/auth-layout.component').then(
-        (c) => c.AuthLayoutComponent
-      ),
-    children: [
-      { path: '', redirectTo: 'login', pathMatch: 'full' },
-      {
-        path: 'register',
-        loadComponent: () =>
-          import('./pages/register/register.component').then(
-            (c) => c.RegisterComponent
-          ),
-        canDeactivate: [registerGuard],
-      },
-      {
-        path: 'login',
-        loadComponent: () =>
-          import('./pages/login/login.component').then((c) => c.LoginComponent),
-      },
-      {
-        path: 'forgot-password',
-        loadComponent: () =>
-          import('./pages/forgot-password/forgot-password.component').then(
-            (c) => c.ForgotPasswordComponent
-          ),
-      },
-      {
-        path: 'verify-code',
-        loadComponent: () =>
-          import('./pages/verify-code/verify-code.component').then(
-            (c) => c.VerifyCodeComponent
-          ),
-      },
-      {
-        path: 'reset-password',
-        loadComponent: () =>
-          import('./pages/reset-password/reset-password.component').then(
-            (c) => c.ResetPasswordComponent
-          ),
-      },
-    ],
-  },
-
-  // ── Admin Dashboard Layout & Child Pages ──
-  {
-    path: 'dashboard',
-    loadComponent: () =>
-      import('./layouts/admin-layout/admin-layout.component').then(
-        (c) => c.AdminLayoutComponent
-      ),
-    canActivate: [adminGuard],
-    children: [
-      { path: '', redirectTo: 'home', pathMatch: 'full' },
-      {
-        path: 'home',
-        loadComponent: () =>
-          import('./pages/dashboard-home/dashboard-home.component').then(
-            (c) => c.DashboardHomeComponent
-          ),
-      },
-      {
-        path: 'products',
-        loadComponent: () =>
-          import('./pages/products-management/products-management.component').then(
-            (c) => c.ProductsManagementComponent
-          ),
-      },
-      {
-        path: 'categories',
-        loadComponent: () =>
-          import('./pages/categories-management/categories-management.component').then(
-            (c) => c.CategoriesManagementComponent
-          ),
-      },
-      {
-        path: 'subcategories',
-        loadComponent: () =>
-          import('./pages/subcategories-management/subcategories-management.component').then(
-            (c) => c.SubcategoriesManagementComponent
-          ),
-      },
-      {
-        path: 'brands',
-        loadComponent: () =>
-          import('./pages/brands-management/brands-management.component').then(
-            (c) => c.BrandsManagementComponent
-          ),
-      },
-      {
-        path: 'orders',
-        loadComponent: () =>
-          import('./pages/orders-management/orders-management.component').then(
-            (c) => c.OrdersManagementComponent
-          ),
-      },
-      {
-        path: 'users',
-        loadComponent: () =>
-          import('./pages/users-management/users-management.component').then(
-            (c) => c.UsersManagementComponent
-          ),
-      },
-      {
-        path: 'coupons',
-        loadComponent: () =>
-          import('./pages/coupons-management/coupons-management.component').then(
-            (c) => c.CouponsManagementComponent
-          ),
-      },
-    ],
-  },
-
-  // ── User Layout & Customer Pages ──
+  // ── User Layout & Customer Pages (default `/` -> `/home`) ──
   {
     path: '',
     loadComponent: () =>
@@ -212,7 +98,123 @@ export const routes: Routes = [
           ),
         canActivate: [authGuard],
       },
-      { path: '**', redirectTo: 'home', pathMatch: 'full' },
     ],
   },
+
+  // ── Authentication Layout & Child Pages ──
+  {
+    path: '',
+    loadComponent: () =>
+      import('./layouts/auth-layout/auth-layout.component').then(
+        (c) => c.AuthLayoutComponent
+      ),
+    children: [
+      {
+        path: 'register',
+        loadComponent: () =>
+          import('./pages/register/register.component').then(
+            (c) => c.RegisterComponent
+          ),
+        canDeactivate: [registerGuard],
+      },
+      {
+        path: 'login',
+        loadComponent: () =>
+          import('./pages/login/login.component').then((c) => c.LoginComponent),
+      },
+      {
+        path: 'forgot-password',
+        loadComponent: () =>
+          import('./pages/forgot-password/forgot-password.component').then(
+            (c) => c.ForgotPasswordComponent
+          ),
+      },
+      {
+        path: 'verify-code',
+        loadComponent: () =>
+          import('./pages/verify-code/verify-code.component').then(
+            (c) => c.VerifyCodeComponent
+          ),
+      },
+      {
+        path: 'reset-password',
+        loadComponent: () =>
+          import('./pages/reset-password/reset-password.component').then(
+            (c) => c.ResetPasswordComponent
+          ),
+      },
+    ],
+  },
+
+  // ── Admin Dashboard Layout & Child Pages ──
+  {
+    path: 'dashboard',
+    loadComponent: () =>
+      import('./layouts/admin-layout/admin-layout.component').then(
+        (c) => c.AdminLayoutComponent
+      ),
+    canActivate: [adminGuard],
+    children: [
+      { path: '', redirectTo: 'home', pathMatch: 'full' },
+      {
+        path: 'home',
+        loadComponent: () =>
+          import('./pages/dashboard-home/dashboard-home.component').then(
+            (c) => c.DashboardHomeComponent
+          ),
+      },
+      {
+        path: 'products',
+        loadComponent: () =>
+          import('./pages/products-management/products-management.component').then(
+            (c) => c.ProductsManagementComponent
+          ),
+      },
+      {
+        path: 'categories',
+        loadComponent: () =>
+          import('./pages/categories-management/categories-management.component').then(
+            (c) => c.CategoriesManagementComponent
+          ),
+      },
+      {
+        path: 'subcategories',
+        loadComponent: () =>
+          import('./pages/subcategories-management/subcategories-management.component').then(
+            (c) => c.SubcategoriesManagementComponent
+          ),
+      },
+      {
+        path: 'brands',
+        loadComponent: () =>
+          import('./pages/brands-management/brands-management.component').then(
+            (c) => c.BrandsManagementComponent
+          ),
+      },
+      {
+        path: 'orders',
+        loadComponent: () =>
+          import('./pages/orders-management/orders-management.component').then(
+            (c) => c.OrdersManagementComponent
+          ),
+      },
+      {
+        path: 'users',
+        canActivate: [superAdminGuard],
+        loadComponent: () =>
+          import('./pages/users-management/users-management.component').then(
+            (c) => c.UsersManagementComponent
+          ),
+      },
+      {
+        path: 'coupons',
+        loadComponent: () =>
+          import('./pages/coupons-management/coupons-management.component').then(
+            (c) => c.CouponsManagementComponent
+          ),
+      },
+    ],
+  },
+
+  { path: '**', redirectTo: 'home', pathMatch: 'full' },
 ];

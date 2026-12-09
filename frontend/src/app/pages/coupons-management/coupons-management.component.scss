@@ -37,7 +37,7 @@
   &:hover {
     background: var(--clr-accent-hover);
     transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(99, 102, 241, 0.35);
+    box-shadow: 0 6px 20px rgba(15, 107, 80, 0.22);
   }
 }
 
@@ -76,7 +76,7 @@
     padding: 14px 18px;
     font-size: 0.875rem;
     color: var(--clr-text-primary);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    border-bottom: 1px solid var(--clr-border);
     vertical-align: middle;
   }
 
@@ -85,18 +85,18 @@
   }
 
   tr:hover td {
-    background-color: rgba(99, 102, 241, 0.04);
+    background-color: var(--clr-bg-base);
   }
 }
 
 .coupon-code {
   font-family: monospace;
   font-weight: 700;
-  color: var(--clr-accent-light);
-  background: rgba(99, 102, 241, 0.12);
+  color: var(--clr-accent);
+  background: var(--clr-accent-soft);
   padding: 4px 10px;
   border-radius: 6px;
-  border: 1px solid rgba(99, 102, 241, 0.25);
+  border: 1px solid var(--clr-accent-border);
   display: inline-block;
   font-size: 0.85rem;
 }

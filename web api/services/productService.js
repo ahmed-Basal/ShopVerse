@@ -13,6 +13,11 @@ exports.uploadProductImages = uploadMixOfImages([
 ]);
 
 exports.resizeProductImages = asyncHandler(async (req, res, next) => {
+  // Normalize categoryId -> category so validator accepts either
+  if (!req.body.category && req.body.categoryId) {
+    req.body.category = req.body.categoryId;
+  }
+
   // Fix: convert single color value (from FormData) into an array
   if (req.body.colors && !Array.isArray(req.body.colors)) {
     req.body.colors = [req.body.colors];
@@ -99,6 +104,7 @@ const mapProductToFrontend = (prod) => {
     brandId: prod.brandId || null,
     brandObj: prod.brand || null,
     model: prod.slug || "standard",
+    colors: prod.colors || [],
     color: prod.colors && prod.colors.length > 0 ? prod.colors[0] : "Default",
     category: categoryName.toLowerCase(),
     categoryName,
@@ -107,17 +113,18 @@ const mapProductToFrontend = (prod) => {
     subCategory: subCategoryName,
     subCategoryId: prod.subCategoryId || null,
     subCategoryObj: prod.subCategory || null,
-    discount: prod.priceAfterDiscount
-      ? Math.round(((prod.price - prod.priceAfterDiscount) / prod.price) * 100)
-      : 10,
+    discount:
+      prod.priceAfterDiscount && prod.priceAfterDiscount < prod.price
+        ? Math.round(((prod.price - prod.priceAfterDiscount) / prod.price) * 100)
+        : 0,
     priceAfterDiscount: prod.priceAfterDiscount || null,
     quantity: prod.quantity || 0,
     sold: prod.sold || 0,
     popular: (prod.sold || 0) > 25,
     isAddedToCart: false,
-    ratingsAverage: prod.ratingsAverage || 4.5,
+    ratingsAverage: prod.ratingsAverage ?? 0,
     ratingsQuantity: prod.ratingsQuantity || 0,
-    reviews: prod.reviews || [],
+    reviews: (prod.reviews || []).map((r) => ({ ...r, _id: r.id })),
   };
 };
 
@@ -159,11 +166,16 @@ exports.getProducts = asyncHandler(async (req, res) => {
     '-price': { price: 'desc' },
     'rating': { ratingsAverage: 'desc' },
     '-rating': { ratingsAverage: 'desc' },
+    'ratingsAverage': { ratingsAverage: 'asc' },
+    '-ratingsAverage': { ratingsAverage: 'desc' },
     'newest': { createdAt: 'desc' },
     '-createdAt': { createdAt: 'desc' },
+    'createdAt': { createdAt: 'asc' },
     'oldest': { createdAt: 'asc' },
     'popular': { sold: 'desc' },
     'name': { title: 'asc' },
+    'title': { title: 'asc' },
+    '-title': { title: 'desc' },
   };
   const orderBy = (req.query.sort && sortMap[req.query.sort]) ? sortMap[req.query.sort] : { createdAt: 'desc' };
 
@@ -255,9 +267,12 @@ exports.createProduct = asyncHandler(async (req, res) => {
     title: req.body.title,
     slug: req.body.slug || req.body.title?.toLowerCase().replace(/\s+/g, "-"),
     description: req.body.description,
-    quantity: parseInt(req.body.quantity),
+    quantity: parseInt(req.body.quantity, 10),
     price: parseFloat(req.body.price),
-    priceAfterDiscount: req.body.priceAfterDiscount ? parseFloat(req.body.priceAfterDiscount) : null,
+    priceAfterDiscount:
+      req.body.priceAfterDiscount !== undefined && req.body.priceAfterDiscount !== ""
+        ? parseFloat(req.body.priceAfterDiscount)
+        : null,
     colors: req.body.colors || [],
     imageCover: req.body.imageCover || "",
     images: req.body.images || [],
@@ -285,17 +300,21 @@ exports.updateProduct = asyncHandler(async (req, res, next) => {
   if (req.body.description !== undefined) updateData.description = req.body.description;
   if (req.body.quantity !== undefined) updateData.quantity = parseInt(req.body.quantity);
   if (req.body.price !== undefined) updateData.price = parseFloat(req.body.price);
-  if (req.body.priceAfterDiscount !== undefined)
-    updateData.priceAfterDiscount = parseFloat(req.body.priceAfterDiscount);
+  if (req.body.priceAfterDiscount !== undefined) {
+    updateData.priceAfterDiscount =
+      req.body.priceAfterDiscount === "" || req.body.priceAfterDiscount === null
+        ? null
+        : parseFloat(req.body.priceAfterDiscount);
+  }
   if (req.body.colors !== undefined) updateData.colors = req.body.colors;
   if (req.body.imageCover !== undefined) updateData.imageCover = req.body.imageCover;
   if (req.body.images !== undefined) updateData.images = req.body.images;
-  if (req.body.category !== undefined) updateData.categoryId = req.body.category;
-  if (req.body.categoryId !== undefined) updateData.categoryId = req.body.categoryId;
-  if (req.body.subCategory !== undefined) updateData.subCategoryId = req.body.subCategory;
-  if (req.body.subCategoryId !== undefined) updateData.subCategoryId = req.body.subCategoryId;
-  if (req.body.brand !== undefined) updateData.brandId = req.body.brand;
-  if (req.body.brandId !== undefined) updateData.brandId = req.body.brandId;
+  if (req.body.category !== undefined) updateData.categoryId = req.body.category || null;
+  if (req.body.categoryId !== undefined) updateData.categoryId = req.body.categoryId || null;
+  if (req.body.subCategory !== undefined) updateData.subCategoryId = req.body.subCategory || null;
+  if (req.body.subCategoryId !== undefined) updateData.subCategoryId = req.body.subCategoryId || null;
+  if (req.body.brand !== undefined) updateData.brandId = req.body.brand || null;
+  if (req.body.brandId !== undefined) updateData.brandId = req.body.brandId || null;
 
   try {
     const product = await prisma.product.update({
@@ -338,7 +357,10 @@ exports.applyProductCoupon = asyncHandler(async (req, res, next) => {
   }
 
   const coupon = await prisma.coupon.findFirst({
-    where: { name: couponCode, expire: { gt: new Date() } },
+    where: {
+      name: { equals: couponCode.trim(), mode: "insensitive" },
+      expire: { gt: new Date() },
+    },
   });
 
   if (!coupon) {

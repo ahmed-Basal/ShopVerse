@@ -40,14 +40,14 @@ exports.getBrands = asyncHandler(async (req, res) => {
   res.status(200).json({
     results: brands.length,
     paginationResult,
-    data: brands.map((b) => ({ ...b, image: buildImageUrl(b.image) })),
+    data: brands.map((b) => ({ ...b, _id: b.id, image: buildImageUrl(b.image) })),
   });
 });
 
 exports.getBrand = asyncHandler(async (req, res, next) => {
   const brand = await prisma.brand.findUnique({ where: { id: req.params.id } });
   if (!brand) return next(new ApiError(`No brand for this id ${req.params.id}`, 404));
-  res.status(200).json({ data: { ...brand, image: buildImageUrl(brand.image) } });
+  res.status(200).json({ data: { ...brand, _id: brand.id, image: buildImageUrl(brand.image) } });
 });
 
 exports.createBrand = asyncHandler(async (req, res) => {
@@ -58,16 +58,20 @@ exports.createBrand = asyncHandler(async (req, res) => {
       image: req.body.image || null,
     },
   });
-  res.status(201).json({ data: { ...brand, image: buildImageUrl(brand.image) } });
+  res.status(201).json({ data: { ...brand, _id: brand.id, image: buildImageUrl(brand.image) } });
 });
 
 exports.updateBrand = asyncHandler(async (req, res, next) => {
   try {
+    const data = {};
+    if (req.body.name !== undefined) data.name = req.body.name;
+    if (req.body.slug !== undefined) data.slug = req.body.slug;
+    if (req.body.image !== undefined) data.image = req.body.image;
     const brand = await prisma.brand.update({
       where: { id: req.params.id },
-      data: { name: req.body.name, slug: req.body.slug, image: req.body.image },
+      data,
     });
-    res.status(200).json({ data: { ...brand, image: buildImageUrl(brand.image) } });
+    res.status(200).json({ data: { ...brand, _id: brand.id, image: buildImageUrl(brand.image) } });
   } catch (err) {
     if (err.code === "P2025") return next(new ApiError(`No brand for this id ${req.params.id}`, 404));
     throw err;

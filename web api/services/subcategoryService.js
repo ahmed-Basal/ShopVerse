@@ -28,7 +28,8 @@ exports.resizeImage = asyncHandler(async (req, res, next) => {
 
 // Middleware: filter subcategories by category
 exports.setCategoryIdToBody = (req, res, next) => {
-  if (!req.body.categoryId) req.body.categoryId = req.params.categoryId;
+  if (!req.body.categoryId) req.body.categoryId = req.body.category || req.params.categoryId;
+  if (!req.body.category) req.body.category = req.body.categoryId;
   next();
 };
 
@@ -64,7 +65,12 @@ exports.getSubCategories = asyncHandler(async (req, res) => {
   res.status(200).json({
     results: subcategories.length,
     paginationResult,
-    data: subcategories.map((s) => ({ ...s, image: buildImageUrl(s.image) })),
+    data: subcategories.map((s) => ({
+      ...s,
+      _id: s.id,
+      category: s.category ? { ...s.category, _id: s.category.id } : null,
+      image: buildImageUrl(s.image),
+    })),
   });
 });
 
@@ -79,7 +85,14 @@ exports.getSubCategory = asyncHandler(async (req, res, next) => {
     },
   });
   if (!subcategory) return next(new ApiError(`No subcategory for this id ${req.params.id}`, 404));
-  res.status(200).json({ data: { ...subcategory, image: buildImageUrl(subcategory.image) } });
+  res.status(200).json({
+    data: {
+      ...subcategory,
+      _id: subcategory.id,
+      category: subcategory.category ? { ...subcategory.category, _id: subcategory.category.id } : null,
+      image: buildImageUrl(subcategory.image),
+    },
+  });
 });
 
 exports.createSubCategory = asyncHandler(async (req, res) => {
@@ -91,24 +104,25 @@ exports.createSubCategory = asyncHandler(async (req, res) => {
       image: req.body.image || null,
       categoryId: req.body.categoryId || req.body.category,
     },
-    include: { category: { select: { name: true } } },
+    include: { category: { select: { id: true, name: true } } },
   });
-  res.status(201).json({ data: { ...sub, image: buildImageUrl(sub.image) } });
+  res.status(201).json({ data: { ...sub, _id: sub.id, image: buildImageUrl(sub.image) } });
 });
 
 exports.updateSubCategory = asyncHandler(async (req, res, next) => {
   try {
+    const data = {};
+    if (req.body.name !== undefined) data.name = req.body.name;
+    if (req.body.slug !== undefined) data.slug = req.body.slug;
+    if (req.body.description !== undefined) data.description = req.body.description;
+    if (req.body.image !== undefined) data.image = req.body.image;
+    if (req.body.categoryId || req.body.category) data.categoryId = req.body.categoryId || req.body.category;
+
     const sub = await prisma.subCategory.update({
       where: { id: req.params.id },
-      data: {
-        name: req.body.name,
-        slug: req.body.slug,
-        description: req.body.description,
-        image: req.body.image,
-        categoryId: req.body.categoryId || req.body.category,
-      },
+      data,
     });
-    res.status(200).json({ data: { ...sub, image: buildImageUrl(sub.image) } });
+    res.status(200).json({ data: { ...sub, _id: sub.id, image: buildImageUrl(sub.image) } });
   } catch (err) {
     if (err.code === "P2025") return next(new ApiError(`No subcategory for this id ${req.params.id}`, 404));
     throw err;

@@ -32,20 +32,30 @@ export class ProductsService {
       id: prod._id || prod.id,
       title: prod.title,
       price: prod.price,
+      priceAfterDiscount: prod.priceAfterDiscount ?? null,
       description: prod.description || '',
       imageCover: prod.imageCover || '',
+      images: Array.isArray(prod.images) && prod.images.length > 0 ? prod.images : [prod.imageCover || ''],
       brand: brandName,
+      brandId: prod.brandId || prod.brandObj?.id || null,
       model: prod.slug || 'standard',
       color: prod.colors && prod.colors.length > 0 ? prod.colors[0] : 'Default',
+      colors: Array.isArray(prod.colors) ? prod.colors : [],
       category: categoryName.toLowerCase(),
-      discount: prod.priceAfterDiscount
-        ? Math.round(((prod.price - prod.priceAfterDiscount) / prod.price) * 100)
-        : 10,
+      categoryName: prod.categoryName || categoryName,
+      categoryId: prod.categoryId || prod.categoryObj?.id || null,
+      subCategory: prod.subCategory || null,
+      discount:
+        prod.priceAfterDiscount && prod.priceAfterDiscount < prod.price
+          ? Math.round(((prod.price - prod.priceAfterDiscount) / prod.price) * 100)
+          : 0,
+      quantity: prod.quantity ?? 0,
+      sold: prod.sold ?? 0,
       popular: (prod.sold || 0) > 25,
       isAddedToCart: false,
-      ratingsAverage: prod.ratingsAverage,
-      ratingsQuantity: prod.ratingsQuantity,
-      _id: prod._id,
+      ratingsAverage: prod.ratingsAverage ?? 0,
+      ratingsQuantity: prod.ratingsQuantity ?? 0,
+      _id: prod._id || prod.id,
     };
   }
 

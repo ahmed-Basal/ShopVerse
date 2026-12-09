@@ -76,7 +76,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (coupon of coupons; track coupon._id) {
+          @for (coupon of coupons; track (coupon.id || coupon._id)) {
           <tr class="border-bottom-1 border-100 hover:bg-50 transition-colors">
             <td class="p-3 font-bold text-900 uppercase">{{ coupon.name }}</td>
             <td class="p-3 text-color-secondary">{{ coupon.expire | date:'mediumDate' }}</td>
@@ -91,7 +91,7 @@
               </span>
             </td>
             <td class="p-3">
-              <button class="action-btn delete-btn p-2 border-none bg-red-100 hover:bg-red-200 text-red-600 border-round-md cursor-pointer" (click)="deleteCoupon(coupon._id)">
+              <button class="action-btn delete-btn p-2 border-none bg-red-100 hover:bg-red-200 text-red-600 border-round-md cursor-pointer" (click)="deleteCoupon(coupon.id || coupon._id)">
                 <i class="pi pi-trash"></i>
               </button>
             </td>

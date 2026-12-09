@@ -13,6 +13,8 @@ import { BrandService } from '../../core/service/brand.service';
 import { WishlistService } from '../../core/service/wishlist.service';
 import { BrandModel } from '../../core/models/brand/brand.model';
 import { ImageUrlPipe } from '../../core/pipes/image-url.pipe';
+import { AuthService } from '../../core/service/auth.service';
+import { NotifecationsService } from '../../core/service/notifecations.service';
 
 interface CouponState {
   discountedPrice?: number;
@@ -36,8 +38,10 @@ interface CouponState {
   styleUrls: [],
 })
 export class HomeComponent implements OnInit, OnDestroy {
-  // Galleria images
+  // Hero showcase slides
   images: any[] = [];
+  activeSlide = 0;
+  private slideTimer: any = null;
 
   // Products state
   productsList: ProductModel[] = [];
@@ -76,6 +80,8 @@ export class HomeComponent implements OnInit, OnDestroy {
     private _cart: CartService,
     private _brandService: BrandService,
     private _wishlistService: WishlistService,
+    private _auth: AuthService,
+    private _toast: NotifecationsService,
     private _route: ActivatedRoute,
     private _router: Router
   ) {}
@@ -113,7 +119,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     });
 
     // Load wishlist IDs if logged in
-    if (typeof window !== 'undefined' && localStorage.getItem('userToken')) {
+    if (this._auth.authorized()) {
       this._wishlistService.getWishlist().subscribe({
         next: (res: any) => {
           const list = res.data || [];
@@ -173,10 +179,12 @@ export class HomeComponent implements OnInit, OnDestroy {
 
           if (this.productsList.length > 0) {
             this.images = this.productsList.slice(0, 4).map((p) => ({
-              itemImageSrc: p.imageCover || '/assets/product-1.jpg',
+              itemImageSrc: p.imageCover || './assets/product-1.jpg',
               alt: p.title,
               title: p.title,
+              productId: p.id,
             }));
+            this.activeSlide = 0;
           }
 
           if (response.paginationResult) {
@@ -193,10 +201,33 @@ export class HomeComponent implements OnInit, OnDestroy {
         },
       });
     this.subscriptions.add(fetchSub);
+    // Auto-advance hero showcase slide
+    if (typeof window !== 'undefined') {
+      this.slideTimer = setInterval(() => this.nextSlide(), 4500);
+    }
   }
 
   ngOnDestroy(): void {
     this.subscriptions.unsubscribe();
+    if (this.slideTimer) {
+      clearInterval(this.slideTimer);
+    }
+  }
+
+  nextSlide(): void {
+    if (this.images.length > 0) {
+      this.activeSlide = (this.activeSlide + 1) % this.images.length;
+    }
+  }
+
+  prevSlide(): void {
+    if (this.images.length > 0) {
+      this.activeSlide = (this.activeSlide - 1 + this.images.length) % this.images.length;
+    }
+  }
+
+  get currentSlide(): any {
+    return this.images[this.activeSlide] || this.images[0];
   }
 
   onSearch(keyword: string): void {
@@ -215,6 +246,10 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   toggleWishlist(product: ProductModel, event: Event): void {
     event.stopPropagation();
+    if (!this._auth.authorized()) {
+      this._toast.showWarn('Authentication Required', 'Please sign in to save items to your wishlist.');
+      return;
+    }
     const id = product.id;
     if (this.wishlistIds.has(id)) {
       this._wishlistService.removeFromWishlist(id).subscribe({
@@ -232,6 +267,11 @@ export class HomeComponent implements OnInit, OnDestroy {
   }
 
   applyProductCoupon(productId: string): void {
+    if (!this._auth.authorized()) {
+      this.couponStates[productId] = { errorMsg: 'Sign in to apply coupon' };
+      this._toast.showWarn('Authentication Required', 'Please sign in to apply coupons.');
+      return;
+    }
     const code = this.couponInputs[productId]?.trim();
     if (!code) {
       this.couponStates[productId] = { errorMsg: 'Enter code' };

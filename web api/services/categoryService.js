@@ -62,9 +62,11 @@ exports.getCategories = asyncHandler(async (req, res) => {
 
   const withUrls = categories.map((cat) => ({
     ...cat,
+    _id: cat.id,
     image: buildImageUrl(cat.image),
     subcategories: (cat.subcategories || []).map((sub) => ({
       ...sub,
+      _id: sub.id,
       image: buildImageUrl(sub.image, "subcategories"),
     })),
   }));
@@ -106,10 +108,17 @@ exports.getCategory = asyncHandler(async (req, res, next) => {
   res.status(200).json({
     data: {
       ...category,
+      _id: category.id,
       image: buildImageUrl(category.image),
       subcategories: (category.subcategories || []).map((sub) => ({
         ...sub,
+        _id: sub.id,
         image: buildImageUrl(sub.image, "subcategories"),
+      })),
+      products: (category.products || []).map((p) => ({
+        ...p,
+        _id: p.id,
+        imageCover: buildImageUrl(p.imageCover, "products"),
       })),
     },
   });
@@ -123,20 +132,20 @@ exports.createCategory = asyncHandler(async (req, res) => {
       image: req.body.image || null,
     },
   });
-  res.status(201).json({ data: { ...category, image: buildImageUrl(category.image) } });
+  res.status(201).json({ data: { ...category, _id: category.id, image: buildImageUrl(category.image) } });
 });
 
 exports.updateCategory = asyncHandler(async (req, res, next) => {
   try {
+    const data = {};
+    if (req.body.name !== undefined) data.name = req.body.name;
+    if (req.body.slug !== undefined) data.slug = req.body.slug;
+    if (req.body.image !== undefined) data.image = req.body.image;
     const category = await prisma.category.update({
       where: { id: req.params.id },
-      data: {
-        name: req.body.name,
-        slug: req.body.slug,
-        image: req.body.image,
-      },
+      data,
     });
-    res.status(200).json({ data: { ...category, image: buildImageUrl(category.image) } });
+    res.status(200).json({ data: { ...category, _id: category.id, image: buildImageUrl(category.image) } });
   } catch (err) {
     if (err.code === "P2025") return next(new ApiError(`No category for this id ${req.params.id}`, 404));
     throw err;

@@ -1,43 +1,105 @@
-<section class="py-8 bg-50 min-h-screen flex align-items-center justify-content-center">
-  <div class="container max-w-30rem">
-    <div class="card p-5 border-round-2xl border-1 border-200 bg-white shadow-2 text-center">
-      
-      @if (loading) {
-        <div>
-          <i class="pi pi-spin pi-spinner text-6xl text-primary mb-3"></i>
-          <h2 class="text-2xl font-bold text-900 mb-2">Verifying Payment</h2>
-          <p class="text-color-secondary m-0">Please wait while we confirm your Stripe checkout transaction with our servers...</p>
+<section class="py-10 bg-canvas min-h-screen">
+  <div class="max-w-5xl mx-auto px-4 space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-4">
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">My Orders</h1>
+        <p class="text-sm text-ink-secondary mt-1">Track payment, delivery status, and order items.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <a routerLink="/products" class="px-4 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold transition-colors">
+          Continue Shopping
+        </a>
+        <a routerLink="/profile" class="px-4 py-2 rounded-xl bg-surface border border-line-strong text-ink hover:bg-elevated text-xs font-semibold transition-colors">
+          Profile
+        </a>
+      </div>
+    </div>
+
+    @if (isStripeReturn) {
+      <div class="p-4 rounded-2xl border flex items-center gap-3"
+           [ngClass]="paymentConfirmed ? 'bg-brand-muted border-brand' : 'bg-amber-50 border-amber-200'">
+        <i class="pi text-xl" [class.pi-check-circle]="paymentConfirmed" [class.text-brand]="paymentConfirmed" [class.pi-clock]="!paymentConfirmed" [class.text-amber-700]="!paymentConfirmed"></i>
+        <div class="text-sm text-ink">
+          @if (paymentConfirmed) {
+            <strong>Payment Confirmed!</strong> Order #{{ latestOrder?.id || latestOrder?._id }} has been verified.
+          } @else {
+            <strong>Payment Pending Confirmation.</strong> Your order will update automatically once Stripe confirms.
+          }
         </div>
-      } @else {
-        @if (paymentConfirmed) {
-          <div>
-            <div class="w-5rem h-5rem bg-green-100 border-circle flex align-items-center justify-content-center mx-auto mb-4">
-              <i class="pi pi-check text-4xl text-green-600"></i>
+      </div>
+    }
+
+    @if (loading) {
+      <div class="py-20 text-center space-y-3">
+        <i class="pi pi-spin pi-spinner text-4xl text-brand"></i>
+        <p class="text-sm text-ink-secondary">Loading your orders...</p>
+      </div>
+    } @else if (orders.length === 0) {
+      <div class="p-12 rounded-2xl bg-surface border border-line text-center shadow-card">
+        <div class="w-16 h-16 rounded-2xl bg-elevated border border-line flex items-center justify-center mx-auto mb-4">
+          <i class="pi pi-box text-2xl text-ink-muted"></i>
+        </div>
+        <h2 class="text-lg font-bold text-ink mb-1">No orders yet</h2>
+        <p class="text-sm text-ink-secondary mb-5">When you place an order, it will appear here with live status updates.</p>
+        <a routerLink="/products" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold transition-colors">
+          Explore Products
+        </a>
+      </div>
+    } @else {
+      <div class="space-y-4">
+        @for (order of orders; track (order.id || order._id)) {
+          <div class="p-5 rounded-2xl bg-surface border border-line shadow-card space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+              <div class="min-w-0">
+                <span class="text-xs font-mono text-ink-muted break-all">Order #{{ order.id || order._id }}</span>
+                <div class="text-xs text-ink-secondary mt-0.5">{{ order.createdAt | date:'medium' }}</div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-1 rounded-full text-xs font-semibold uppercase bg-elevated text-ink border border-line">
+                  {{ order.paymentMethodType }}
+                </span>
+                <span class="px-2.5 py-1 rounded-full text-xs font-semibold"
+                      [class.bg-brand-muted]="order.isPaid"
+                      [class.text-brand-ink]="order.isPaid"
+                      [class.bg-amber-50]="!order.isPaid"
+                      [class.text-amber-800]="!order.isPaid">
+                  {{ order.isPaid ? 'Paid' : 'Pending Payment' }}
+                </span>
+                <span class="px-2.5 py-1 rounded-full text-xs font-semibold"
+                      [class.bg-brand-muted]="order.isDelivered"
+                      [class.text-brand-ink]="order.isDelivered"
+                      [class.bg-elevated]="!order.isDelivered"
+                      [class.text-ink-secondary]="!order.isDelivered">
+                  {{ order.isDelivered ? 'Delivered' : 'Processing' }}
+                </span>
+              </div>
             </div>
-            <h2 class="text-2xl font-bold text-900 mb-2">Payment Confirmed!</h2>
-            <p class="text-color-secondary mb-4">Your Stripe payment was successfully verified. Order #{{ latestOrder?._id }} has been created and is now processing.</p>
-            
-            <div class="flex flex-column sm:flex-row gap-2 justify-content-center">
-              <button type="button" class="btn-primary py-3 px-4" [routerLink]="['/profile']">Go to Order History</button>
-              <button type="button" class="btn-secondary py-3 px-4" [routerLink]="['/home']">Back to Store</button>
-            </div>
-          </div>
-        } @else {
-          <div>
-            <div class="w-5rem h-5rem bg-yellow-100 border-circle flex align-items-center justify-content-center mx-auto mb-4">
-              <i class="pi pi-exclamation-triangle text-4xl text-yellow-600"></i>
-            </div>
-            <h2 class="text-2xl font-bold text-900 mb-2">Payment Pending</h2>
-            <p class="text-color-secondary mb-4">We are still waiting for Stripe payment confirmation. If you completed payment, it should appear in your profile order history shortly.</p>
-            
-            <div class="flex flex-column sm:flex-row gap-2 justify-content-center">
-              <button type="button" class="btn-primary py-3 px-4" [routerLink]="['/profile']">Check Order History</button>
-              <button type="button" class="btn-secondary py-3 px-4" [routerLink]="['/home']">Back to Store</button>
+
+            @if ((order.orderItems || order.cartItems)?.length) {
+              <div class="divide-y divide-line">
+                @for (item of (order.orderItems || order.cartItems); track (item.id || item._id)) {
+                  <div class="py-2.5 flex items-center justify-between gap-3 text-sm">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <span class="font-medium text-ink truncate">{{ item.product?.title || 'Product' }}</span>
+                      <span class="text-xs text-ink-muted shrink-0">x{{ item.quantity }}</span>
+                    </div>
+                    <span class="font-semibold text-ink tabular-nums">${{ item.price * item.quantity }}</span>
+                  </div>
+                }
+              </div>
+            }
+
+            <div class="pt-2 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm">
+              <span class="text-ink-secondary">
+                {{ order.shippingCity ? ('Ship to: ' + order.shippingCity + (order.shippingDetails ? ', ' + order.shippingDetails : '')) : 'Standard Shipping' }}
+              </span>
+              <span class="text-base font-extrabold text-ink tabular-nums">
+                Total: ${{ order.totalOrderPrice }}
+              </span>
             </div>
           </div>
         }
-      }
-
-    </div>
+      </div>
+    }
   </div>
 </section>

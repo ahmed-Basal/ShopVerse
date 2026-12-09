@@ -1,13 +1,10 @@
 <div class="min-h-screen py-10 max-w-7xl mx-auto px-4">
   <!-- Header Banner -->
   <div class="mb-10 text-center max-w-2xl mx-auto">
-    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue/10 border border-blue/30 text-blue text-xs font-bold uppercase tracking-wider mb-3">
-      <i class="pi pi-tags text-cyan"></i> Official Partners
-    </div>
-    <h1 class="text-3xl md:text-4xl font-extrabold text-white tracking-tight">
-      Explore All <span class="bg-gradient-to-r from-blue to-cyan bg-clip-text text-transparent">Brands</span>
+    <h1 class="text-3xl md:text-4xl font-extrabold text-ink tracking-tight">
+      Explore All <span class="text-brand">Brands</span>
     </h1>
-    <p class="text-ocean-300 text-sm md:text-base mt-2">
+    <p class="text-ink-secondary text-sm md:text-base mt-2">
       Browse top-tier global brands, verified designers, and tech pioneers in our catalog.
     </p>
 
@@ -41,8 +38,8 @@
   } @else if (filteredBrands.length === 0) {
     <div class="max-w-md mx-auto p-8 rounded-2xl bg-ocean-800/60 border border-ocean-500/50 text-center">
       <i class="pi pi-tag text-3xl text-ocean-400 mb-2"></i>
-      <h3 class="text-base font-bold text-white mb-1">No brands matched</h3>
-      <p class="text-xs text-ocean-300">Try changing your search keywords.</p>
+      <h3 class="text-base font-bold text-ink mb-1">No brands matched</h3>
+      <p class="text-xs text-ink-secondary">Try changing your search keywords.</p>
     </div>
   } @else {
     <!-- Brand Grid -->

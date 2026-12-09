@@ -192,6 +192,14 @@ exports.forgotPassword = asyncHandler(async (req, res, next) => {
       message,
     });
   } catch (err) {
+    if (process.env.NODE_ENV !== "production") {
+      console.warn(`[DEV FALLBACK] Email send failed; reset code for ${user.email}: ${resetCode}`);
+      return res.status(200).json({
+        status: "Success",
+        message: "Reset code generated (development fallback)",
+        devResetCode: resetCode,
+      });
+    }
     await prisma.user.update({
       where: { id: user.id },
       data: {
@@ -207,9 +215,13 @@ exports.forgotPassword = asyncHandler(async (req, res, next) => {
 });
 
 exports.verifyPassResetCode = asyncHandler(async (req, res, next) => {
+  if (!req.body.resetCode || typeof req.body.resetCode !== "string") {
+    return next(new ApiError("Reset code is required", 400));
+  }
+
   const hashedResetCode = crypto
     .createHash("sha256")
-    .update(req.body.resetCode)
+    .update(req.body.resetCode.trim())
     .digest("hex");
 
   const user = await prisma.user.findFirst({
@@ -219,7 +231,7 @@ exports.verifyPassResetCode = asyncHandler(async (req, res, next) => {
     },
   });
   if (!user) {
-    return next(new ApiError("Reset code invalid or expired"));
+    return next(new ApiError("Reset code invalid or expired", 400));
   }
 
   await prisma.user.update({
