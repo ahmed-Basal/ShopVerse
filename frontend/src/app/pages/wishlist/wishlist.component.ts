@@ -54,6 +54,10 @@ export class WishlistComponent implements OnInit {
   }
 
   moveToCart(product: ProductModel): void {
-    this._cartService.addToCart(product);
+    const id = product.id || product._id;
+    this._cartService.addToCart({ ...product, id: id || '' });
+    if (id) {
+      this.removeFromWishlist(id);
+    }
   }
 }

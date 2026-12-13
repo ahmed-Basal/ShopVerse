@@ -1,6 +1,6 @@
-<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
   @for (product of Products; track (product.id || product._id || $index)) {
-    <div class="group relative flex flex-col rounded-2xl bg-ocean-800 border border-ocean-500/60 hover:border-blue/50 overflow-hidden shadow-card hover:shadow-card-hover transition-all duration-300 hover:-translate-y-1">
+    <div class="group relative flex flex-col rounded-2xl bg-surface border border-line hover:border-brand/50 overflow-hidden shadow-card hover:shadow-card-hover transition-all duration-300 hover:-translate-y-1">
       <!-- Image area -->
       <div class="relative w-full h-52 bg-frame border-b border-line flex items-center justify-center p-4 overflow-hidden cursor-pointer"
            [routerLink]="['/details', product.id || product._id]">
@@ -12,25 +12,26 @@
           class="max-h-full max-w-full object-contain transition-transform duration-500 group-hover:scale-105"
         />
 
-        <!-- Brand pill -->
         @if (product.brand) {
-          <span class="absolute top-3 left-3 px-2 py-0.5 rounded-md bg-surface/95 text-[11px] font-bold text-ink border border-line shadow-sm">
+          <span class="absolute top-3 start-3 px-2 py-0.5 rounded-md bg-surface/95 text-[11px] font-bold text-ink border border-line shadow-sm">
             {{ product.brand.name || product.brand }}
           </span>
         }
 
-        <!-- Discount badge -->
-        @if (product.discount) {
-          <span class="absolute bottom-3 left-3 px-2 py-0.5 rounded-md bg-rose-700 text-white text-[11px] font-extrabold">
+        @if ((product.quantity ?? 1) <= 0) {
+          <span class="absolute bottom-3 start-3 px-2 py-0.5 rounded-md bg-ink/85 text-canvas text-[11px] font-bold">
+            Out of Stock
+          </span>
+        } @else if (product.discount) {
+          <span class="absolute bottom-3 start-3 px-2 py-0.5 rounded-md bg-rose-700 text-white text-[11px] font-extrabold">
             -{{ product.discount }}% OFF
           </span>
         }
 
-        <!-- Wishlist toggle -->
         <button
           type="button"
           (click)="toggleWishlist(product, $event)"
-          class="absolute top-3 right-3 w-8 h-8 rounded-full bg-surface/95 border border-line flex items-center justify-center transition-all hover:scale-110 cursor-pointer shadow-sm"
+          class="absolute top-3 end-3 w-8 h-8 rounded-full bg-surface/95 border border-line flex items-center justify-center transition-all hover:scale-110 cursor-pointer shadow-sm"
           [class.text-rose-700]="wishlistProductIds.has(product.id) || wishlistProductIds.has(product._id || '')"
           [class.text-ink-muted]="!wishlistProductIds.has(product.id) && !wishlistProductIds.has(product._id || '')"
         >
@@ -51,28 +52,44 @@
             {{ product.title || product.description }}
           </h3>
           <div class="flex items-center gap-1.5 mt-2">
-            <i class="pi pi-star-fill text-[11px] text-amber-600"></i>
-            <span class="text-xs font-bold text-ink tabular-nums">{{ product.ratingsAverage || '0' }}</span>
+            @if ((product.ratingsQuantity || 0) > 0) {
+              <i class="pi pi-star-fill text-[11px] text-amber-500"></i>
+              <span class="text-xs font-bold text-ink tabular-nums">{{ product.ratingsAverage | number:'1.1-1' }}</span>
+              <span class="text-[11px] text-ink-muted">({{ product.ratingsQuantity }})</span>
+            } @else {
+              <span class="text-[11px] text-ink-muted">No reviews yet</span>
+            }
           </div>
         </div>
 
         <!-- Price & Action -->
-        <div class="pt-2 border-t border-line flex items-center justify-between">
-          <div class="text-base font-extrabold text-ink tabular-nums">
-            ${{ product.price }}
+        <div class="pt-2 border-t border-line flex items-center justify-between gap-2">
+          <div class="flex flex-col tabular-nums">
+            @if (product.priceAfterDiscount && product.priceAfterDiscount < product.price) {
+              <span class="text-base font-extrabold text-brand">{{ product.priceAfterDiscount | appCurrency }}</span>
+              <span class="text-xs text-ink-muted line-through">{{ product.price | appCurrency }}</span>
+            } @else {
+              <span class="text-base font-extrabold text-ink">{{ product.price | appCurrency }}</span>
+            }
           </div>
 
           <button
             type="button"
             (click)="toggleCart(product)"
+            [disabled]="(product.quantity ?? 1) <= 0"
             [class.bg-brand]="product.isAddedToCart"
             [class.hover:bg-rose-700]="product.isAddedToCart"
-            [class.bg-ink]="!product.isAddedToCart"
-            [class.hover:bg-brand]="!product.isAddedToCart"
-            class="group/btn px-3.5 py-1.5 rounded-lg text-white text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
-            [title]="product.isAddedToCart ? 'Click to remove from cart' : 'Add to cart'"
+            [class.bg-ink]="!product.isAddedToCart && (product.quantity ?? 1) > 0"
+            [class.text-canvas]="!product.isAddedToCart && (product.quantity ?? 1) > 0"
+            [class.text-white]="product.isAddedToCart"
+            [class.hover:bg-brand]="!product.isAddedToCart && (product.quantity ?? 1) > 0"
+            [class.hover:text-white]="!product.isAddedToCart && (product.quantity ?? 1) > 0"
+            class="group/btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-subtle disabled:text-ink-muted"
+            [title]="(product.quantity ?? 1) <= 0 ? 'Out of stock' : (product.isAddedToCart ? 'Click to remove from cart' : 'Add to cart')"
           >
-            @if (product.isAddedToCart) {
+            @if ((product.quantity ?? 1) <= 0) {
+              <span>Sold Out</span>
+            } @else if (product.isAddedToCart) {
               <span class="flex items-center gap-1.5 group-hover/btn:hidden">
                 <i class="pi pi-check text-xs"></i>
                 <span>Added</span>
@@ -93,15 +110,15 @@
 </div>
 
 @if (Products.length === 0) {
-  <div class="my-12 p-12 text-center rounded-2xl bg-ocean-800/50 border border-ocean-500/50 max-w-lg mx-auto">
-    <div class="w-16 h-16 rounded-2xl bg-ocean-700/60 border border-ocean-500/50 flex items-center justify-center mx-auto mb-4">
-      <i class="pi pi-search text-2xl text-ocean-300"></i>
+  <div class="my-12 p-12 text-center rounded-2xl bg-surface border border-line max-w-lg mx-auto">
+    <div class="w-16 h-16 rounded-2xl bg-elevated border border-line flex items-center justify-center mx-auto mb-4">
+      <i class="pi pi-search text-2xl text-ink-muted"></i>
     </div>
     <h3 class="text-lg font-bold text-ink mb-1">No products found</h3>
-    <p class="text-xs text-ocean-300 mb-5">
-      No products to show @if (searchKey) { for "{{ searchKey }}" }
+    <p class="text-xs text-ink-secondary mb-5">
+      No products match your criteria @if (searchKey) { for "{{ searchKey }}" }
     </p>
-    <a routerLink="/home" class="px-5 py-2 text-xs font-semibold rounded-xl bg-blue text-white hover:bg-blue-hover transition-all inline-block">
+    <a routerLink="/home" class="px-5 py-2 text-xs font-semibold rounded-xl bg-brand text-white hover:bg-brand-hover transition-all inline-block">
       Back to Home
     </a>
   </div>

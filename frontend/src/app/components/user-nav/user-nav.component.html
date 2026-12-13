@@ -1,10 +1,10 @@
-<nav class="fixed top-0 left-0 right-0 z-[9999] h-16 bg-surface/95 backdrop-blur-md border-b border-line">
-  <div class="max-w-7xl mx-auto px-4 h-full flex items-center justify-between">
+<nav class="fixed top-0 left-0 right-0 z-[9999] h-16 bg-surface/95 backdrop-blur-md border-b border-line no-print">
+  <div class="max-w-7xl mx-auto px-4 h-full flex items-center justify-between gap-3">
 
     <!-- LEFT: Brand Logo & Main Nav Links -->
-    <div class="flex items-center gap-8">
+    <div class="flex items-center gap-6 shrink-0">
       <a routerLink="/home" class="flex items-center gap-2.5 group">
-        <div class="w-8 h-8 rounded-md bg-ink flex items-center justify-center text-white font-display font-bold text-xs tracking-tighter">
+        <div class="w-8 h-8 rounded-md bg-ink flex items-center justify-center text-canvas font-display font-bold text-xs tracking-tighter">
           SV
         </div>
         <span class="font-display font-bold text-lg text-ink tracking-tight">
@@ -13,40 +13,104 @@
       </a>
 
       <!-- Desktop Links -->
-      <div class="hidden md:flex items-center gap-1">
+      <div class="hidden lg:flex items-center gap-1">
         <a routerLink="/home" routerLinkActive="text-brand bg-brand-muted font-semibold" [routerLinkActiveOptions]="{exact: true}"
-           class="px-3.5 py-1.5 rounded-lg text-sm text-ink-secondary hover:text-ink hover:bg-elevated transition-all">
-          Home
+           class="px-3 py-1.5 rounded-lg text-sm text-ink-secondary hover:text-ink hover:bg-elevated transition-all">
+          {{ 'nav.home' | t }}
         </a>
         <a routerLink="/products" routerLinkActive="text-brand bg-brand-muted font-semibold"
-           class="px-3.5 py-1.5 rounded-lg text-sm text-ink-secondary hover:text-ink hover:bg-elevated transition-all">
-          Products
+           class="px-3 py-1.5 rounded-lg text-sm text-ink-secondary hover:text-ink hover:bg-elevated transition-all">
+          {{ 'nav.products' | t }}
         </a>
         <a routerLink="/categories" routerLinkActive="text-brand bg-brand-muted font-semibold"
-           class="px-3.5 py-1.5 rounded-lg text-sm text-ink-secondary hover:text-ink hover:bg-elevated transition-all">
-          Categories
+           class="px-3 py-1.5 rounded-lg text-sm text-ink-secondary hover:text-ink hover:bg-elevated transition-all">
+          {{ 'nav.categories' | t }}
         </a>
         <a routerLink="/brands" routerLinkActive="text-brand bg-brand-muted font-semibold"
-           class="px-3.5 py-1.5 rounded-lg text-sm text-ink-secondary hover:text-ink hover:bg-elevated transition-all">
-          Brands
+           class="px-3 py-1.5 rounded-lg text-sm text-ink-secondary hover:text-ink hover:bg-elevated transition-all">
+          {{ 'nav.brands' | t }}
         </a>
       </div>
     </div>
 
-    <!-- RIGHT: Cart, Notifs, User Profile / Auth buttons -->
-    <div class="flex items-center gap-3">
-      <!-- Wishlist link (authenticated) -->
+    <!-- CENTER: Global Search with Live Autocomplete -->
+    <div class="hidden md:block relative flex-1 max-w-sm" (click)="$event.stopPropagation()">
+      <form (ngSubmit)="submitGlobalSearch()" class="relative">
+        <i class="pi pi-search absolute start-3 top-1/2 -translate-y-1/2 text-xs text-ink-muted"></i>
+        <input
+          type="search"
+          [ngModel]="globalSearchQuery"
+          (ngModelChange)="onGlobalSearchInput($event)"
+          name="globalSearch"
+          [placeholder]="'nav.searchPlaceholder' | t"
+          class="w-full ps-9 pe-3 py-1.5 rounded-xl bg-elevated border border-line text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-brand transition-all"
+        />
+      </form>
+
+      @if (showSearchDropdown) {
+        <div class="absolute start-0 end-0 mt-2 bg-surface border border-line rounded-2xl shadow-xl overflow-hidden z-[10001] animate-slide-down">
+          @if (searchResults.length > 0) {
+            <div class="divide-y divide-line">
+              @for (item of searchResults; track item.id) {
+                <button
+                  type="button"
+                  (click)="selectSearchResult(item)"
+                  class="w-full flex items-center gap-3 p-2.5 text-start hover:bg-elevated transition-colors cursor-pointer"
+                >
+                  <img [src]="item.imageCover | imageUrl" [alt]="item.title" class="w-10 h-10 rounded-lg object-cover bg-frame shrink-0" />
+                  <div class="min-w-0 flex-1">
+                    <p class="text-xs font-semibold text-ink truncate">{{ item.title }}</p>
+                    <p class="text-xs font-bold text-brand">{{ (item.priceAfterDiscount || item.price) | appCurrency }}</p>
+                  </div>
+                </button>
+              }
+            </div>
+            <button
+              type="button"
+              (click)="submitGlobalSearch()"
+              class="w-full py-2 text-center text-xs font-semibold text-brand bg-elevated hover:bg-subtle border-t border-line cursor-pointer"
+            >
+              View all results for "{{ globalSearchQuery }}"
+            </button>
+          } @else {
+            <div class="p-4 text-center text-xs text-ink-muted">No matching products found.</div>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- RIGHT: Theme, Language, Wishlist, Cart, Notifs, User Profile -->
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <!-- Language Toggle (EN / AR RTL) -->
+      <button
+        type="button"
+        (click)="i18n.toggle()"
+        class="px-2 py-1.5 rounded-lg text-xs font-bold text-ink-secondary hover:text-ink hover:bg-elevated border border-transparent hover:border-line transition-all cursor-pointer"
+        title="Switch Language / تغيير اللغة"
+      >
+        {{ i18n.isRtl() ? 'EN' : 'AR' }}
+      </button>
+
+      <!-- Dark Mode Toggle -->
+      <button
+        type="button"
+        (click)="theme.toggle()"
+        class="p-2 rounded-xl text-ink-secondary hover:text-ink hover:bg-elevated transition-all cursor-pointer"
+        [title]="theme.isDark() ? 'Switch to Light Mode' : 'Switch to Dark Mode'"
+      >
+        <i class="pi text-base" [ngClass]="theme.isDark() ? 'pi-sun text-amber-400' : 'pi-moon'"></i>
+      </button>
+
       @if (isLoggedIn) {
-        <a routerLink="/wishlist" class="relative p-2 rounded-xl text-ink-secondary hover:text-rose-700 hover:bg-elevated transition-all" title="Wishlist">
+        <a routerLink="/wishlist" class="relative p-2 rounded-xl text-ink-secondary hover:text-rose-700 hover:bg-elevated transition-all" [title]="'nav.wishlist' | t">
           <i class="pi pi-heart text-lg"></i>
         </a>
       }
 
-      <!-- Cart Icon with Emerald badge -->
       <a routerLink="/cart" class="relative p-2 rounded-xl text-ink-secondary hover:text-brand hover:bg-elevated transition-all" title="Cart">
         <i class="pi pi-shopping-cart text-lg"></i>
         @if (cartCount > 0) {
-          <span class="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 bg-brand text-white text-xs font-bold rounded-full flex items-center justify-center shadow-brand tabular-nums">
+          <span class="absolute -top-1 -end-1 min-w-[20px] h-5 px-1 bg-brand text-white text-xs font-bold rounded-full flex items-center justify-center shadow-brand tabular-nums">
             {{ cartCount }}
           </span>
         }
@@ -57,38 +121,45 @@
         <div class="relative">
           <button (click)="toggleNotifications($event)"
                   class="relative p-2 rounded-xl text-ink-secondary hover:text-ink hover:bg-elevated transition-all cursor-pointer"
-                  title="Notifications">
+                  [title]="'nav.notifications' | t">
             <i class="pi pi-bell text-lg"></i>
             @if (unreadNotificationsCount > 0) {
-              <span class="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 bg-rose-700 text-white text-xs font-bold rounded-full flex items-center justify-center tabular-nums">
+              <span class="absolute -top-1 -end-1 min-w-[20px] h-5 px-1 bg-rose-700 text-white text-xs font-bold rounded-full flex items-center justify-center tabular-nums">
                 {{ unreadNotificationsCount }}
               </span>
             }
           </button>
 
-          <!-- Notifications Dropdown -->
           @if (showNotificationsDropdown) {
             <div (click)="$event.stopPropagation()"
-                 class="absolute right-0 mt-3 w-[calc(100vw-2rem)] sm:w-80 bg-surface border border-line rounded-2xl shadow-xl overflow-hidden z-[10000] animate-slide-down">
+                 class="absolute end-0 mt-3 w-[calc(100vw-2rem)] sm:w-80 bg-surface border border-line rounded-2xl shadow-xl overflow-hidden z-[10000] animate-slide-down">
               <div class="px-4 py-3 border-b border-line bg-elevated flex items-center justify-between">
-                <span class="font-bold text-sm text-ink">Notifications</span>
+                <span class="font-bold text-sm text-ink">{{ 'nav.notifications' | t }}</span>
                 @if (unreadNotificationsCount > 0) {
                   <button (click)="markNotificationsRead()" class="text-xs text-brand font-semibold hover:underline cursor-pointer">
-                    Mark all read
+                    {{ 'nav.markAllRead' | t }}
                   </button>
                 }
               </div>
-              <div class="max-h-64 overflow-y-auto divide-y divide-line bg-surface">
+              <div class="max-h-72 overflow-y-auto divide-y divide-line bg-surface">
                 @if (notificationsList.length > 0) {
                   @for (notif of notificationsList; track notif.id) {
-                    <div class="p-3 text-xs" [class.bg-brand-muted]="!notif.read" [class.bg-surface]="notif.read">
-                      <p class="text-ink font-medium leading-relaxed">{{ notif.message }}</p>
-                      <span class="text-ink-muted mt-1 block">{{ notif.timestamp | date:'shortTime' }}</span>
-                    </div>
+                    <button
+                      type="button"
+                      (click)="openNotification(notif)"
+                      class="w-full text-start p-3 text-xs hover:bg-elevated transition-colors cursor-pointer block"
+                      [class.bg-brand-muted]="!notif.read"
+                    >
+                      @if (notif.title) {
+                        <p class="font-bold text-ink mb-0.5">{{ notif.title }}</p>
+                      }
+                      <p class="text-ink-secondary leading-relaxed">{{ notif.message }}</p>
+                      <span class="text-ink-muted mt-1 block text-[11px]">{{ notif.timestamp | date:'short' }}</span>
+                    </button>
                   }
                 } @else {
                   <div class="py-8 text-center text-xs text-ink-secondary">
-                    No new notifications
+                    {{ 'nav.noNotifications' | t }}
                   </div>
                 }
               </div>
@@ -99,21 +170,19 @@
         <!-- User Profile Dropdown -->
         <div class="relative">
           <button (click)="toggleUserMenu($event)"
-                  class="flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-full bg-elevated border border-line hover:border-brand transition-all cursor-pointer shadow-sm group">
+                  class="flex items-center gap-2 ps-1.5 pe-2.5 py-1.5 rounded-full bg-elevated border border-line hover:border-brand transition-all cursor-pointer shadow-sm group">
             <div class="w-7 h-7 rounded-full bg-brand flex items-center justify-center text-white text-xs font-bold">
               {{ username ? username.charAt(0).toUpperCase() : 'U' }}
             </div>
-            <span class="text-sm font-semibold text-ink max-w-[110px] truncate hidden sm:inline">
+            <span class="text-sm font-semibold text-ink max-w-[100px] truncate hidden sm:inline">
               {{ username || 'Account' }}
             </span>
             <i class="pi pi-chevron-down text-xs text-ink-secondary transition-transform duration-200" [class.rotate-180]="showUserMenu"></i>
           </button>
 
-          <!-- Dropdown Menu -->
           @if (showUserMenu) {
             <div (click)="$event.stopPropagation()"
-                 class="absolute right-0 mt-3 w-[min(16rem,calc(100vw-2rem))] bg-surface border border-line rounded-2xl shadow-xl overflow-hidden z-[10000] animate-slide-down">
-              <!-- User Info Header -->
+                 class="absolute end-0 mt-3 w-[min(16rem,calc(100vw-2rem))] bg-surface border border-line rounded-2xl shadow-xl overflow-hidden z-[10000] animate-slide-down">
               <div class="px-4 py-3.5 border-b border-line bg-elevated flex items-center gap-3">
                 <div class="w-10 h-10 rounded-full bg-brand flex items-center justify-center text-white font-bold text-base shadow-brand shrink-0">
                   {{ username ? username.charAt(0).toUpperCase() : 'U' }}
@@ -126,34 +195,33 @@
                 </div>
               </div>
 
-              <!-- Menu Items -->
               <div class="p-2 space-y-1 bg-surface">
                 <a routerLink="/profile" (click)="closeUserMenu()"
                    class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-ink-secondary hover:text-ink hover:bg-elevated transition-colors">
-                  <i class="pi pi-user text-ink-muted"></i> My Profile
+                  <i class="pi pi-user text-ink-muted"></i> {{ 'nav.profile' | t }}
                 </a>
                 <a routerLink="/orders" (click)="closeUserMenu()"
                    class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-ink-secondary hover:text-ink hover:bg-elevated transition-colors">
-                  <i class="pi pi-box text-ink-muted"></i> My Orders
+                  <i class="pi pi-box text-ink-muted"></i> {{ 'nav.orders' | t }}
                 </a>
                 <a routerLink="/wishlist" (click)="closeUserMenu()"
                    class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-ink-secondary hover:text-ink hover:bg-elevated transition-colors">
-                  <i class="pi pi-heart text-ink-muted"></i> My Wishlist
+                  <i class="pi pi-heart text-ink-muted"></i> {{ 'nav.wishlist' | t }}
                 </a>
 
                 @if (isAdmin) {
                   <div class="pt-1 border-t border-line">
                     <a routerLink="/dashboard" (click)="closeUserMenu()"
                        class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-brand hover:bg-brand-muted transition-colors">
-                      <i class="pi pi-shield"></i> Admin Dashboard
+                      <i class="pi pi-shield"></i> {{ 'nav.dashboard' | t }}
                     </a>
                   </div>
                 }
 
                 <div class="pt-1 border-t border-line">
                   <button (click)="logout()"
-                          class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer text-left">
-                    <i class="pi pi-sign-out"></i> Sign Out
+                          class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-rose-700 hover:bg-rose-500/10 transition-colors cursor-pointer text-start">
+                    <i class="pi pi-sign-out"></i> {{ 'nav.logout' | t }}
                   </button>
                 </div>
               </div>
@@ -161,21 +229,20 @@
           }
         </div>
       } @else {
-        <!-- Guest Actions on Far Right -->
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5">
           <a routerLink="/login"
-             class="px-3.5 py-2 text-xs font-semibold text-ink-secondary hover:text-ink hover:bg-elevated rounded-md transition-colors">
-            Sign In
+             class="px-3 py-2 text-xs font-semibold text-ink-secondary hover:text-ink hover:bg-elevated rounded-md transition-colors">
+            {{ 'nav.login' | t }}
           </a>
           <a routerLink="/register"
-             class="px-4 py-2 text-xs font-semibold text-white bg-ink hover:bg-[#2B2F38] rounded-md transition-colors">
-            Sign Up
+             class="px-3.5 py-2 text-xs font-semibold text-canvas bg-ink hover:opacity-90 rounded-md transition-colors">
+            {{ 'nav.register' | t }}
           </a>
         </div>
       }
 
       <!-- Mobile Hamburger Button -->
-      <button (click)="toggleMobileMenu()" class="md:hidden p-2 rounded-xl text-ink-secondary hover:text-ink hover:bg-elevated transition-all cursor-pointer">
+      <button (click)="toggleMobileMenu()" class="lg:hidden p-2 rounded-xl text-ink-secondary hover:text-ink hover:bg-elevated transition-all cursor-pointer">
         <i class="pi" [class.pi-bars]="!mobileMenuOpen" [class.pi-times]="mobileMenuOpen"></i>
       </button>
     </div>
@@ -183,21 +250,48 @@
 
   <!-- Mobile Drawer Menu -->
   @if (mobileMenuOpen) {
-    <div class="md:hidden border-t border-line bg-surface px-4 py-4 space-y-2 animate-slide-down shadow-xl">
-      <a routerLink="/home" (click)="closeMobileMenu()" class="block px-3 py-2 rounded-lg text-sm text-ink-secondary hover:text-ink hover:bg-elevated">Home</a>
-      <a routerLink="/products" (click)="closeMobileMenu()" class="block px-3 py-2 rounded-lg text-sm text-ink-secondary hover:text-ink hover:bg-elevated">Products</a>
-      <a routerLink="/categories" (click)="closeMobileMenu()" class="block px-3 py-2 rounded-lg text-sm text-ink-secondary hover:text-ink hover:bg-elevated">Categories</a>
-      <a routerLink="/brands" (click)="closeMobileMenu()" class="block px-3 py-2 rounded-lg text-sm text-ink-secondary hover:text-ink hover:bg-elevated">Brands</a>
+    <div class="lg:hidden border-t border-line bg-surface px-4 py-4 space-y-2 animate-slide-down shadow-xl">
+      <form (ngSubmit)="submitGlobalSearch()" class="mb-2 md:hidden">
+        <input
+          type="search"
+          [(ngModel)]="globalSearchQuery"
+          name="mobileSearch"
+          [placeholder]="'nav.searchPlaceholder' | t"
+          class="w-full px-3 py-2 rounded-xl bg-elevated border border-line text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-brand"
+        />
+      </form>
+      <a routerLink="/home" (click)="closeMobileMenu()" class="block px-3 py-2 rounded-lg text-sm text-ink-secondary hover:text-ink hover:bg-elevated">{{ 'nav.home' | t }}</a>
+      <a routerLink="/products" (click)="closeMobileMenu()" class="block px-3 py-2 rounded-lg text-sm text-ink-secondary hover:text-ink hover:bg-elevated">{{ 'nav.products' | t }}</a>
+      <a routerLink="/categories" (click)="closeMobileMenu()" class="block px-3 py-2 rounded-lg text-sm text-ink-secondary hover:text-ink hover:bg-elevated">{{ 'nav.categories' | t }}</a>
+      <a routerLink="/brands" (click)="closeMobileMenu()" class="block px-3 py-2 rounded-lg text-sm text-ink-secondary hover:text-ink hover:bg-elevated">{{ 'nav.brands' | t }}</a>
       @if (isLoggedIn) {
-        <a routerLink="/wishlist" (click)="closeMobileMenu()" class="block px-3 py-2 rounded-lg text-sm text-ink-secondary hover:text-ink hover:bg-elevated">Wishlist</a>
-        <a routerLink="/orders" (click)="closeMobileMenu()" class="block px-3 py-2 rounded-lg text-sm text-ink-secondary hover:text-ink hover:bg-elevated">Orders</a>
+        <a routerLink="/wishlist" (click)="closeMobileMenu()" class="block px-3 py-2 rounded-lg text-sm text-ink-secondary hover:text-ink hover:bg-elevated">{{ 'nav.wishlist' | t }}</a>
+        <a routerLink="/orders" (click)="closeMobileMenu()" class="block px-3 py-2 rounded-lg text-sm text-ink-secondary hover:text-ink hover:bg-elevated">{{ 'nav.orders' | t }}</a>
         @if (isAdmin) {
-          <a routerLink="/dashboard" (click)="closeMobileMenu()" class="block px-3 py-2 rounded-lg text-sm text-brand font-semibold hover:bg-brand-muted">Dashboard</a>
+          <a routerLink="/dashboard" (click)="closeMobileMenu()" class="block px-3 py-2 rounded-lg text-sm text-brand font-semibold hover:bg-brand-muted">{{ 'nav.dashboard' | t }}</a>
         }
       }
     </div>
   }
 </nav>
 
-<!-- Navbar Spacer so page content starts cleanly below fixed navbar -->
-<div class="h-16"></div>
+<!-- Navbar Spacer -->
+<div class="h-16 no-print"></div>
+
+<!-- Soft-Enforced Email Verification Banner -->
+@if (isLoggedIn && !isEmailVerified) {
+  <div class="bg-amber-500/15 border-b border-amber-500/30 text-ink px-4 py-2 text-xs flex flex-wrap items-center justify-center gap-3 no-print">
+    <span class="flex items-center gap-1.5 font-medium">
+      <i class="pi pi-envelope text-amber-600"></i>
+      {{ 'banner.verifyEmail' | t }}
+    </span>
+    <button
+      type="button"
+      (click)="resendVerification()"
+      [disabled]="resendingVerification"
+      class="font-bold text-brand underline hover:opacity-80 cursor-pointer disabled:opacity-50"
+    >
+      {{ resendingVerification ? 'Sending...' : ('banner.resend' | t) }}
+    </button>
+  </div>
+}

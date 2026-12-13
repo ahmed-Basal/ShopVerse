@@ -1,88 +1,168 @@
-<div class="orders-management">
-  <h1 class="page-title">Orders Management</h1>
-
-  @if (loading && orders.length === 0) {
-  <div class="loading-container">
-    <i class="pi pi-spin pi-spinner" style="font-size: 2rem"></i>
-    <p>Loading orders...</p>
-  </div>
-  } @else {
-  <div class="section-card">
-    @if (orders.length > 0) {
-    <div class="table-container">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>Order ID</th>
-            <th>Customer</th>
-            <th>Total Amount</th>
-            <th>Paid Status</th>
-            <th>Delivery Status</th>
-            <th>Date</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (order of orders; track (order.id || order._id)) {
-          <tr>
-            <td class="order-id">{{ (order.id || order._id) | slice : -8 }}</td>
-            <td>
-              <div class="customer-info">
-                <span class="customer-name">{{ order.user?.name || 'N/A' }}</span>
-                <span class="customer-email">{{ order.user?.email || '' }}</span>
-              </div>
-            </td>
-            <td class="price">${{ order.totalOrderPrice | number : '1.2-2' }}</td>
-            <td>
-              <span
-                class="badge"
-                [class.badge-success]="order.isPaid"
-                [class.badge-warning]="!order.isPaid"
-              >
-                {{ order.isPaid ? 'Paid' : 'Pending' }}
-              </span>
-              @if (order.isPaid && order.paidAt) {
-              <div class="status-date">{{ order.paidAt | date : 'shortDate' }}</div>
-              }
-            </td>
-            <td>
-              <span
-                class="badge"
-                [class.badge-success]="order.isDelivered"
-                [class.badge-warning]="!order.isDelivered"
-              >
-                {{ order.isDelivered ? 'Delivered' : 'Processing' }}
-              </span>
-              @if (order.isDelivered && order.deliveredAt) {
-              <div class="status-date">{{ order.deliveredAt | date : 'shortDate' }}</div>
-              }
-            </td>
-            <td>{{ order.createdAt | date : 'mediumDate' }}</td>
-            <td>
-              <div class="action-buttons">
-                @if (!order.isPaid) {
-                <button class="action-btn pay-btn" (click)="markAsPaid(order.id || order._id)" title="Mark as Paid">
-                  <i class="pi pi-money-bill"></i> Pay
-                </button>
-                }
-                @if (order.isPaid && !order.isDelivered) {
-                <button class="action-btn deliver-btn" (click)="markAsDelivered(order.id || order._id)" title="Mark as Delivered">
-                  <i class="pi pi-send"></i> Deliver
-                </button>
-                }
-                @if (order.isPaid && order.isDelivered) {
-                <span class="completed-text"><i class="pi pi-check-circle"></i> Complete</span>
-                }
-              </div>
-            </td>
-          </tr>
-          }
-        </tbody>
-      </table>
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-display font-bold text-ink m-0">Orders Management</h1>
+      <p class="text-xs text-ink-secondary mt-1">Inspect line items, update fulfillment status, assign tracking, and issue refunds.</p>
     </div>
+  </div>
+
+  <!-- Search & Status Filter -->
+  <div class="flex flex-wrap items-center gap-3">
+    <input type="search" [(ngModel)]="searchTerm" (keyup.enter)="loadOrders()" placeholder="Search order #, customer..."
+      class="px-3.5 py-2 rounded-xl bg-surface border border-line-strong text-xs text-ink w-full sm:w-64" />
+    <select [(ngModel)]="statusFilter" (change)="loadOrders()" class="px-3 py-2 rounded-xl bg-surface border border-line-strong text-xs text-ink">
+      <option value="">All Statuses</option>
+      @for (s of statuses; track s) {
+        <option [value]="s">{{ s | titlecase }}</option>
+      }
+      <option value="refunded">Refunded</option>
+    </select>
+    <button type="button" (click)="loadOrders()" class="px-3.5 py-2 rounded-xl bg-elevated border border-line-strong text-xs font-semibold text-ink cursor-pointer">
+      Filter
+    </button>
+  </div>
+
+  <!-- Orders Table -->
+  <div class="rounded-2xl bg-surface border border-line shadow-card overflow-hidden">
+    @if (loading) {
+      <div class="py-16 text-center"><i class="pi pi-spin pi-spinner text-3xl text-brand"></i></div>
     } @else {
-    <p class="empty-state">No orders found in the database.</p>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-elevated text-ink-secondary uppercase border-b border-line">
+            <tr>
+              <th class="px-4 py-3.5">Order</th>
+              <th class="px-4 py-3.5">Customer</th>
+              <th class="px-4 py-3.5">Method</th>
+              <th class="px-4 py-3.5">Total</th>
+              <th class="px-4 py-3.5">Paid</th>
+              <th class="px-4 py-3.5">Status</th>
+              <th class="px-4 py-3.5 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-line">
+            @for (order of orders; track (order.id || order._id)) {
+              <tr class="hover:bg-elevated/40">
+                <td class="px-4 py-3">
+                  <button type="button" (click)="openOrderDrawer(order)" class="font-mono font-bold text-brand hover:underline cursor-pointer">
+                    {{ ($any(order)).orderNumber || (order.id || order._id) }}
+                  </button>
+                  <div class="text-[11px] text-ink-muted">{{ order.createdAt | date:'short' }}</div>
+                </td>
+                <td class="px-4 py-3">
+                  <div class="font-semibold text-ink">{{ order.user?.name || 'Customer' }}</div>
+                  <div class="text-[11px] text-ink-muted">{{ order.shippingCity || '' }}</div>
+                </td>
+                <td class="px-4 py-3 uppercase font-semibold text-ink-secondary">{{ order.paymentMethodType }}</td>
+                <td class="px-4 py-3 font-bold text-ink tabular-nums">{{ order.totalOrderPrice | appCurrency }}</td>
+                <td class="px-4 py-3">
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                    [ngClass]="order.isPaid ? 'bg-brand-muted text-brand' : 'bg-amber-500/15 text-amber-700'">
+                    {{ order.isPaid ? 'Paid' : 'Unpaid' }}
+                  </span>
+                </td>
+                <td class="px-4 py-3">
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-bold uppercase"
+                    [ngClass]="($any(order)).status === 'cancelled' || ($any(order)).status === 'refunded' ? 'bg-rose-500/15 text-rose-700' : 'bg-brand-muted text-brand'">
+                    {{ ($any(order)).status || (order.isDelivered ? 'delivered' : 'pending') }}
+                  </span>
+                </td>
+                <td class="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
+                  <button type="button" (click)="openOrderDrawer(order)" class="px-2.5 py-1 rounded-lg bg-elevated border border-line-strong text-ink text-[11px] font-semibold cursor-pointer">
+                    Inspect
+                  </button>
+                  @if (!order.isPaid && ($any(order)).status !== 'cancelled') {
+                    <button type="button" (click)="markAsPaid(order.id || order._id || '')" class="px-2.5 py-1 rounded-lg bg-brand text-white text-[11px] font-semibold cursor-pointer">
+                      Mark Paid
+                    </button>
+                  }
+                  @if (!order.isDelivered && ($any(order)).status !== 'cancelled' && ($any(order)).status !== 'refunded') {
+                    <button type="button" (click)="markAsDelivered(order.id || order._id || '')" class="px-2.5 py-1 rounded-lg bg-ink text-canvas text-[11px] font-semibold cursor-pointer">
+                      Deliver
+                    </button>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="7" class="px-4 py-10 text-center text-ink-muted">No orders found.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
     }
   </div>
+
+  <!-- Order Inspection & Fulfillment Drawer -->
+  @if (selectedOrder) {
+    <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex justify-end" (click)="closeOrderDrawer()">
+      <div class="w-full max-w-lg bg-surface border-s border-line h-full overflow-y-auto p-6 space-y-5 shadow-2xl" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between border-b border-line pb-4">
+          <div>
+            <h3 class="text-base font-bold text-ink m-0">{{ selectedOrder.orderNumber || selectedOrder.id }}</h3>
+            <p class="text-xs text-ink-muted m-0">{{ selectedOrder.createdAt | date:'medium' }}</p>
+          </div>
+          <button type="button" (click)="closeOrderDrawer()" class="p-2 rounded-lg text-ink-muted hover:text-ink cursor-pointer"><i class="pi pi-times"></i></button>
+        </div>
+
+        <!-- Customer & Shipping -->
+        <div class="p-4 rounded-xl bg-elevated border border-line text-xs space-y-1">
+          <div class="font-bold text-ink">Customer & Shipping</div>
+          <p class="m-0 text-ink-secondary">{{ selectedOrder.user?.name }} ({{ selectedOrder.user?.email }})</p>
+          <p class="m-0 text-ink-secondary">{{ selectedOrder.shippingDetails || selectedOrder.shippingAddress?.details }}</p>
+          <p class="m-0 text-ink-secondary">{{ selectedOrder.shippingCity }} {{ selectedOrder.shippingPostalCode }} · {{ selectedOrder.shippingPhone }}</p>
+          <p class="m-0 font-semibold text-ink pt-1">Payment: <span class="uppercase">{{ selectedOrder.paymentMethodType }}</span> · {{ selectedOrder.isPaid ? 'Paid' : 'Unpaid' }}</p>
+        </div>
+
+        <!-- Items -->
+        <div class="space-y-2">
+          <div class="text-xs font-bold text-ink">Line Items ({{ (selectedOrder.orderItems || []).length }})</div>
+          <div class="divide-y divide-line border border-line rounded-xl px-3">
+            @for (item of (selectedOrder.orderItems || []); track item.id) {
+              <div class="py-2.5 flex items-center gap-3 text-xs">
+                <img [src]="(item.product?.imageCover || item.productImage) | imageUrl" alt="item" class="w-10 h-10 rounded object-contain bg-frame" />
+                <div class="flex-1 min-w-0">
+                  <p class="font-semibold text-ink m-0 truncate">{{ item.product?.title || item.productTitle }}</p>
+                  <p class="text-ink-muted m-0">Qty {{ item.quantity }} {{ item.color ? '· ' + item.color : '' }} {{ item.size ? '· ' + item.size : '' }} {{ item.storage ? '· ' + item.storage : '' }}</p>
+                </div>
+                <span class="font-bold text-ink tabular-nums">{{ (item.price * item.quantity) | appCurrency }}</span>
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Fulfillment Status & Tracking Controls -->
+        <div class="p-4 rounded-xl bg-canvas border border-line space-y-3">
+          <div class="text-xs font-bold text-ink">Fulfillment & Tracking</div>
+          <div>
+            <label class="block text-[11px] font-semibold text-ink-secondary mb-1">Order Status</label>
+            <select [(ngModel)]="editStatus" class="w-full px-3 py-2 rounded-xl bg-surface border border-line-strong text-xs text-ink">
+              @for (s of statuses; track s) {
+                <option [value]="s">{{ s | titlecase }}</option>
+              }
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-semibold text-ink-secondary mb-1">Carrier</label>
+              <input type="text" [(ngModel)]="editCarrier" placeholder="DHL / Aramex" class="w-full px-3 py-2 rounded-xl bg-surface border border-line-strong text-xs text-ink" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-ink-secondary mb-1">Tracking Number</label>
+              <input type="text" [(ngModel)]="editTrackingNumber" placeholder="TRK-123456" class="w-full px-3 py-2 rounded-xl bg-surface border border-line-strong text-xs text-ink" />
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+            <button type="button" (click)="saveOrderStatus()" class="px-4 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-bold cursor-pointer">
+              Save Status & Tracking
+            </button>
+            @if (selectedOrder.isPaid && selectedOrder.status !== 'refunded') {
+              <button type="button" (click)="refundOrder(selectedOrder)" class="px-4 py-2 rounded-xl bg-rose-500/10 text-rose-700 hover:bg-rose-700 hover:text-white text-xs font-bold cursor-pointer">
+                Issue Refund
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
   }
 </div>

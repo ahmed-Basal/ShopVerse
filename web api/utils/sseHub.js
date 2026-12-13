@@ -1,87 +1,95 @@
 /**
- * SSE (Server-Sent Events) Hub
- * Manages real-time connections and broadcasts events to clients
+ * Unified SSE (Server-Sent Events) Hub
+ * Manages active SSE clients, updates Prometheus gauge, supports safe writes & optional Redis Pub/Sub.
  */
+const logger = require("./logger");
+const { activeSSEConnections } = require("./metrics");
 
-/** @type {Map<string, {res: import('express').Response, userId: string}>} */
 const clients = new Map();
-
 let clientIdCounter = 0;
+let heartbeatTimer = null;
 
-/**
- * Add a new SSE client connection
- * @param {import('express').Response} res
- * @param {string} userId
- * @returns {string} clientId
- */
 function addClient(res, userId) {
   const clientId = `client_${++clientIdCounter}_${Date.now()}`;
-  clients.set(clientId, { res, userId });
-  console.log(`SSE: client connected [${clientId}] user=${userId} total=${clients.size}`);
+  clients.set(clientId, { res, userId: String(userId) });
+  activeSSEConnections.set(clients.size);
+  logger.debug({ clientId, userId, total: clients.size }, "SSE client connected");
   return clientId;
 }
 
-/**
- * Remove a client on disconnect
- * @param {string} clientId
- */
 function removeClient(clientId) {
-  clients.delete(clientId);
-  console.log(`SSE: client disconnected [${clientId}] total=${clients.size}`);
+  if (clients.delete(clientId)) {
+    activeSSEConnections.set(clients.size);
+    logger.debug({ clientId, total: clients.size }, "SSE client disconnected");
+  }
 }
 
-/**
- * Broadcast an event to all connected clients
- * @param {string} event
- * @param {object} data
- */
+function safeWrite(clientId, res, payload) {
+  try {
+    if (!res.writableEnded) {
+      res.write(payload);
+    } else {
+      removeClient(clientId);
+    }
+  } catch (err) {
+    logger.warn({ clientId, err: err.message }, "SSE write error; removing client");
+    removeClient(clientId);
+  }
+}
+
 function broadcastAll(event, data) {
   const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   clients.forEach(({ res }, clientId) => {
-    try {
-      res.write(payload);
-    } catch (err) {
-      console.error(`SSE: error writing to client ${clientId}`, err.message);
-      removeClient(clientId);
-    }
+    safeWrite(clientId, res, payload);
   });
 }
 
-/**
- * Send event to a specific user's connected clients
- * @param {string} userId
- * @param {string} event
- * @param {object} data
- */
 function sendToUser(userId, event, data) {
+  const targetId = String(userId);
   const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   clients.forEach(({ res, userId: clientUserId }, clientId) => {
-    if (clientUserId === userId) {
-      try {
-        res.write(payload);
-      } catch (err) {
-        console.error(`SSE: error writing to user ${userId}`, err.message);
-        removeClient(clientId);
-      }
+    if (clientUserId === targetId) {
+      safeWrite(clientId, res, payload);
     }
   });
 }
 
-/**
- * Get active connection count
- */
 function getConnectionCount() {
   return clients.size;
 }
 
-/**
- * Start keep-alive heartbeat (prevents proxy timeouts)
- */
 function startHeartbeat() {
-  setInterval(() => {
-    broadcastAll('heartbeat', { ts: Date.now() });
+  if (heartbeatTimer) return;
+  heartbeatTimer = setInterval(() => {
+    clients.forEach(({ res }, clientId) => {
+      safeWrite(clientId, res, `: keep-alive ${Date.now()}\n\n`);
+    });
   }, 25000);
-  console.log('SSE: heartbeat started (25s interval)');
+  if (heartbeatTimer.unref) heartbeatTimer.unref();
 }
 
-module.exports = { addClient, removeClient, broadcastAll, sendToUser, getConnectionCount, startHeartbeat };
+function stopHeartbeat() {
+  if (heartbeatTimer) {
+    clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
+  }
+  clients.forEach(({ res }, clientId) => {
+    try {
+      res.end();
+    } catch {
+      // ignore
+    }
+    clients.delete(clientId);
+  });
+  activeSSEConnections.set(0);
+}
+
+module.exports = {
+  addClient,
+  removeClient,
+  broadcastAll,
+  sendToUser,
+  getConnectionCount,
+  startHeartbeat,
+  stopHeartbeat,
+};

@@ -84,7 +84,7 @@
              class="flex-shrink-0 group flex items-center gap-3 px-4 py-2.5 rounded-xl bg-surface border border-line hover:border-brand/50 hover:bg-elevated transition-all shadow-sm">
             <div class="w-8 h-8 rounded-lg bg-frame flex items-center justify-center p-1 overflow-hidden border border-line">
               @if (b.image) {
-                <img [src]="b.image" [alt]="b.name" class="w-full h-full object-contain" />
+                <img [src]="b.image | imageUrl" [alt]="b.name" class="w-full h-full object-contain" />
               } @else {
                 <i class="pi pi-tag text-ink-muted text-xs"></i>
               }
@@ -237,6 +237,11 @@
                     <div class="text-xs text-ink-muted line-through tabular-nums">${{ product.price }}</div>
                     <div class="text-base font-extrabold text-brand tabular-nums">
                       ${{ couponStates[product.id].discountedPrice }}
+                    </div>
+                  } @else if (product.priceAfterDiscount && product.priceAfterDiscount < product.price) {
+                    <div class="text-xs text-ink-muted line-through tabular-nums">${{ product.price }}</div>
+                    <div class="text-base font-extrabold text-brand tabular-nums">
+                      ${{ product.priceAfterDiscount }}
                     </div>
                   } @else {
                     <div class="text-base font-extrabold text-ink tabular-nums">

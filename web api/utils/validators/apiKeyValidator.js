@@ -5,38 +5,28 @@ exports.createApiKeyValidator = [
   check("name")
     .notEmpty()
     .withMessage("API Key name is required")
-    .isLength({ min: 3 })
-    .withMessage("Too short API key name (min 3 chars)")
-    .isLength({ max: 50 })
-    .withMessage("Too long API key name (max 50 chars)"),
+    .isLength({ min: 3, max: 50 })
+    .withMessage("API key name must be between 3 and 50 characters"),
   check("expiresAt")
-    .optional()
+    .optional({ checkFalsy: true })
     .isISO8601()
     .withMessage("Invalid expiration date format (must be ISO8601 string)"),
   check("permissions")
-    .optional()
-    .isArray()
-    .withMessage("Permissions must be an array of objects"),
+    .isArray({ min: 1 })
+    .withMessage("At least one route permission is required"),
   check("permissions.*.route")
     .notEmpty()
     .withMessage("Route is required for each permission item")
-    .isString()
-    .withMessage("Route must be a string"),
+    .isString(),
   check("permissions.*.methods")
     .optional()
     .isArray()
     .withMessage("Methods must be an array of strings"),
   check("permissions.*.methods.*")
     .isString()
-    .withMessage("Each method must be a string")
     .toUpperCase()
-    .custom((value) => {
-      const allowedMethods = ["GET", "POST", "PUT", "DELETE", "PATCH", "*"];
-      if (!allowedMethods.includes(value)) {
-        throw new Error(`Invalid HTTP method: ${value}. Allowed: ${allowedMethods.join(", ")}`);
-      }
-      return true;
-    }),
+    .isIn(["GET", "POST", "PUT", "DELETE", "PATCH", "*"])
+    .withMessage("Invalid HTTP method in permission"),
   validatorMiddleware,
 ];
 

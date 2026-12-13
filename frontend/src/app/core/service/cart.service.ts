@@ -6,7 +6,6 @@ import { API_ENDPOINTS } from '../apiRoot/baseUrl';
 import { NotifecationsService } from './notifecations.service';
 import { ProductModel } from '../models/products/product.model';
 import { CartResponseModel } from '../models/cart/cart-response.model';
-import { CartAddRequestModel } from '../models/cart/cart-add-request.model';
 import { CartUpdateQuantityRequestModel } from '../models/cart/cart-update-quantity-request.model';
 import { CartApplyCouponRequestModel } from '../models/cart/cart-apply-coupon-request.model';
 
@@ -31,10 +30,10 @@ export class CartService {
     this.getCart().subscribe({
       next: (res) => {
         this.countOfCart.next(res.numOfCartItems || 0);
-        if (res.data && res.data._id) {
-          this.cartId.next(res.data._id);
-          this.cartProductIds = (res.data.cartItems || []).map((item) => {
-            return (item.product && typeof item.product === 'object' ? item.product._id : item.product) || '';
+        if (res.data && (res.data._id || (res.data as any).id)) {
+          this.cartId.next(res.data._id || (res.data as any).id);
+          this.cartProductIds = (res.data.cartItems || []).map((item: any) => {
+            return item.productId || (item.product && typeof item.product === 'object' ? item.product._id || item.product.id : item.product) || '';
           });
         }
       },
@@ -48,37 +47,46 @@ export class CartService {
   getCart(): Observable<CartResponseModel> {
     return this._httpClient.get<CartResponseModel>(API_ENDPOINTS.CART).pipe(
       tap((res) => {
-        if (res.data && res.data._id) {
-          this.cartId.next(res.data._id);
-          this.cartProductIds = (res.data.cartItems || []).map((item) => {
-            return (item.product && typeof item.product === 'object' ? item.product._id : item.product) || '';
+        if (res.data && (res.data._id || (res.data as any).id)) {
+          this.cartId.next(res.data._id || (res.data as any).id);
+          this.cartProductIds = (res.data.cartItems || []).map((item: any) => {
+            return item.productId || (item.product && typeof item.product === 'object' ? item.product._id || item.product.id : item.product) || '';
           });
         }
       })
     );
   }
 
-  addToCart(product: ProductModel, color: string = 'Default', quantity: number = 1) {
+  addToCart(
+    product: ProductModel,
+    color: string = 'Default',
+    quantity: number = 1,
+    variantId?: string | null
+  ) {
     const hasToken = typeof window !== 'undefined' && localStorage.getItem('token') !== null;
     if (!hasToken) {
       this._notifecationsService.showWarn('Authentication Required', 'Please log in to add items to your cart.');
       return;
     }
 
-    const body: CartAddRequestModel = {
-      productId: product.id,
-      color: color,
-      quantity: quantity
+    const productId = product.id || product._id || '';
+    const body: any = {
+      productId,
+      color,
+      quantity,
+      ...(variantId ? { variantId } : {}),
     };
 
     this._httpClient.post<CartResponseModel>(API_ENDPOINTS.CART, body).subscribe({
       next: (res) => {
         this._notifecationsService.showSuccess('Success', 'Item added to cart successfully');
         this.countOfCart.next(res.numOfCartItems || 0);
-        if (res.data && res.data._id) {
-          this.cartId.next(res.data._id);
+        if (res.data && (res.data._id || (res.data as any).id)) {
+          this.cartId.next(res.data._id || (res.data as any).id);
         }
-        this.cartProductIds.push(product.id);
+        if (productId && !this.cartProductIds.includes(productId)) {
+          this.cartProductIds.push(productId);
+        }
         product.isAddedToCart = true;
       },
       error: (err) => {
@@ -100,7 +108,6 @@ export class CartService {
     return this._httpClient.delete<CartResponseModel>(`${API_ENDPOINTS.CART}/${itemId}`).pipe(
       tap((res) => {
         this.countOfCart.next(res.numOfCartItems || 0);
-        // Refresh product ID cache
         this.syncCartCount();
       })
     );
@@ -108,9 +115,7 @@ export class CartService {
 
   clearCart(): Observable<void> {
     return this._httpClient.delete<void>(API_ENDPOINTS.CART).pipe(
-      tap(() => {
-        this.resetLocalCartState();
-      })
+      tap(() => this.resetLocalCartState())
     );
   }
 
@@ -121,16 +126,16 @@ export class CartService {
   }
 
   isAddedToCart(product: ProductModel): boolean {
-    const id = product.id || (product as any)._id;
+    const id = product.id || product._id || '';
     return this.cartProductIds.includes(id);
   }
 
   removeFromCart(product: ProductModel): void {
-    const id = product.id || (product as any)._id;
+    const id = product.id || product._id || '';
     this.removeCartItem(id).subscribe({
       next: () => {
         this._notifecationsService.showSuccess('Success', 'Item removed from cart');
-        this.cartProductIds = this.cartProductIds.filter(pid => pid !== id);
+        this.cartProductIds = this.cartProductIds.filter((pid) => pid !== id);
         product.isAddedToCart = false;
       },
       error: (err) => {

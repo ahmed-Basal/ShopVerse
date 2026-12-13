@@ -65,7 +65,7 @@ export class CategoriesManagementComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.isAdmin = this._authService.isAdmin();
+    this.isAdmin = this._authService.isSuperAdmin();
     this.loadCategories();
   }
 

@@ -4,12 +4,11 @@
     [class.w-64]="sidebarOpen"
     [class.w-20]="!sidebarOpen"
     [class.-translate-x-full]="!sidebarOpen"
-    class="fixed top-0 left-0 bottom-0 z-40 md:translate-x-0 bg-surface border-r border-line flex flex-col transition-all duration-300 overflow-x-hidden shadow-sm"
+    class="fixed top-0 left-0 bottom-0 z-40 md:translate-x-0 bg-surface border-r border-line flex flex-col transition-all duration-300 overflow-x-hidden shadow-sm no-print"
   >
-    <!-- Sidebar Header -->
     <div class="h-16 px-4 flex items-center justify-between border-b border-line">
       <div class="flex items-center gap-3">
-        <div class="w-8 h-8 rounded-md bg-ink flex items-center justify-center text-white font-display font-bold text-xs tracking-tighter flex-shrink-0">
+        <div class="w-8 h-8 rounded-md bg-ink flex items-center justify-center text-canvas font-display font-bold text-xs tracking-tighter flex-shrink-0">
           SV
         </div>
         @if (sidebarOpen) {
@@ -23,7 +22,6 @@
       </button>
     </div>
 
-    <!-- Navigation links -->
     <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
       <a routerLink="/dashboard/home" routerLinkActive="bg-brand text-white shadow-brand font-semibold" [routerLinkActiveOptions]="{exact: true}"
          class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-ink-secondary hover:text-ink hover:bg-elevated transition-all">
@@ -61,22 +59,33 @@
         @if (sidebarOpen) { <span>Orders</span> }
       </a>
 
-      @if (isSuperAdmin) {
-        <a routerLink="/dashboard/users" routerLinkActive="bg-brand text-white shadow-brand font-semibold"
-           class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-ink-secondary hover:text-ink hover:bg-elevated transition-all">
-          <i class="pi pi-users text-sm w-5 text-center flex-shrink-0"></i>
-          @if (sidebarOpen) { <span>Users</span> }
-        </a>
-      }
+      <a routerLink="/dashboard/reviews" routerLinkActive="bg-brand text-white shadow-brand font-semibold"
+         class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-ink-secondary hover:text-ink hover:bg-elevated transition-all">
+        <i class="pi pi-star text-sm w-5 text-center flex-shrink-0"></i>
+        @if (sidebarOpen) { <span>Reviews</span> }
+      </a>
 
       <a routerLink="/dashboard/coupons" routerLinkActive="bg-brand text-white shadow-brand font-semibold"
          class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-ink-secondary hover:text-ink hover:bg-elevated transition-all">
         <i class="pi pi-ticket text-sm w-5 text-center flex-shrink-0"></i>
         @if (sidebarOpen) { <span>Coupons</span> }
       </a>
+
+      @if (isSuperAdmin) {
+        <a routerLink="/dashboard/users" routerLinkActive="bg-brand text-white shadow-brand font-semibold"
+           class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-ink-secondary hover:text-ink hover:bg-elevated transition-all">
+          <i class="pi pi-users text-sm w-5 text-center flex-shrink-0"></i>
+          @if (sidebarOpen) { <span>Users</span> }
+        </a>
+
+        <a routerLink="/dashboard/audit-logs" routerLinkActive="bg-brand text-white shadow-brand font-semibold"
+           class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-ink-secondary hover:text-ink hover:bg-elevated transition-all">
+          <i class="pi pi-history text-sm w-5 text-center flex-shrink-0"></i>
+          @if (sidebarOpen) { <span>Audit Logs</span> }
+        </a>
+      }
     </nav>
 
-    <!-- Sidebar Bottom Actions -->
     <div class="p-3 border-t border-line space-y-1">
       <a routerLink="/home"
          class="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-ink-secondary hover:text-ink hover:bg-elevated transition-all">
@@ -84,7 +93,7 @@
         @if (sidebarOpen) { <span>Storefront</span> }
       </a>
       <button (click)="logout()"
-              class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-rose-700 hover:bg-rose-50 transition-all cursor-pointer">
+              class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-rose-700 hover:bg-rose-500/10 transition-all cursor-pointer">
         <i class="pi pi-sign-out text-sm w-5 text-center flex-shrink-0"></i>
         @if (sidebarOpen) { <span>Logout</span> }
       </button>
@@ -93,18 +102,54 @@
 
   <!-- Main Content Wrapper -->
   <div [ngClass]="sidebarOpen ? 'md:pl-64' : 'md:pl-20'" class="flex-1 flex flex-col min-w-0 max-w-full overflow-x-hidden transition-all duration-300">
-    <!-- Topbar -->
-    <header class="h-16 bg-surface/95 backdrop-blur-md border-b border-line px-6 flex items-center justify-between sticky top-0 z-30">
+    <header class="h-16 bg-surface/95 backdrop-blur-md border-b border-line px-6 flex items-center justify-between sticky top-0 z-30 no-print">
       <button (click)="toggleSidebar()" class="p-2 rounded-xl text-ink-secondary hover:text-ink hover:bg-elevated cursor-pointer">
         <i class="pi pi-bars text-base"></i>
       </button>
 
-      <div class="flex items-center gap-4">
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Theme Toggle -->
+        <button type="button" (click)="theme.toggle()" class="p-2 rounded-xl text-ink-secondary hover:text-ink hover:bg-elevated cursor-pointer" title="Toggle theme">
+          <i class="pi text-sm" [ngClass]="theme.isDark() ? 'pi-sun text-amber-400' : 'pi-moon'"></i>
+        </button>
+
+        <!-- Admin Notifications Bell -->
+        <div class="relative">
+          <button type="button" (click)="toggleNotifs($event)" class="relative p-2 rounded-xl text-ink-secondary hover:text-ink hover:bg-elevated cursor-pointer" title="Admin Alerts">
+            <i class="pi pi-bell text-sm"></i>
+            @if (unreadNotificationsCount > 0) {
+              <span class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-rose-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                {{ unreadNotificationsCount }}
+              </span>
+            }
+          </button>
+          @if (showNotifs) {
+            <div (click)="$event.stopPropagation()" class="absolute right-0 mt-2 w-80 bg-surface border border-line rounded-2xl shadow-xl overflow-hidden z-50">
+              <div class="px-4 py-2.5 bg-elevated border-b border-line flex items-center justify-between">
+                <span class="text-xs font-bold text-ink">Admin Alerts</span>
+                @if (unreadNotificationsCount > 0) {
+                  <button type="button" (click)="markAllRead()" class="text-[11px] font-semibold text-brand hover:underline cursor-pointer">Mark all read</button>
+                }
+              </div>
+              <div class="max-h-64 overflow-y-auto divide-y divide-line">
+                @for (n of notificationsList; track n.id) {
+                  <button type="button" (click)="openNotif(n)" class="w-full text-left p-3 text-xs hover:bg-elevated cursor-pointer block" [class.bg-brand-muted]="!n.read">
+                    <p class="font-bold text-ink">{{ n.title }}</p>
+                    <p class="text-ink-secondary mt-0.5">{{ n.message }}</p>
+                  </button>
+                } @empty {
+                  <div class="p-6 text-center text-xs text-ink-muted">No alerts yet</div>
+                }
+              </div>
+            </div>
+          }
+        </div>
+
         <span class="px-2.5 py-1 rounded-md bg-elevated text-ink border border-line text-xs font-semibold uppercase tracking-wider">
           {{ isSuperAdmin ? 'Admin' : (userRole | titlecase) }}
         </span>
         <div class="flex items-center gap-2 text-xs font-semibold text-ink">
-          <div class="w-7 h-7 rounded-full bg-ink flex items-center justify-center text-white text-xs font-bold">
+          <div class="w-7 h-7 rounded-full bg-ink flex items-center justify-center text-canvas text-xs font-bold">
             {{ username ? username.charAt(0).toUpperCase() : 'A' }}
           </div>
           <span class="hidden sm:inline">{{ username || 'Administrator' }}</span>
@@ -112,7 +157,6 @@
       </div>
     </header>
 
-    <!-- Page Body -->
     <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
       <router-outlet></router-outlet>
     </main>

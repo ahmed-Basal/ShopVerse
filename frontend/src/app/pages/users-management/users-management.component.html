@@ -1,72 +1,148 @@
-<div class="users-management">
-  <h1 class="page-title">Users Management</h1>
-
-  @if (loading && users.length === 0) {
-  <div class="loading-container">
-    <i class="pi pi-spin pi-spinner" style="font-size: 2rem"></i>
-    <p>Loading user list...</p>
-  </div>
-  } @else {
-  <div class="section-card">
-    @if (users.length > 0) {
-    <div class="table-container">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>User ID</th>
-            <th>Name</th>
-            <th>Email</th>
-            <th>Role</th>
-            <th>Status</th>
-            <th>Created At</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (user of users; track (user.id || user._id)) {
-          <tr>
-            <td class="user-id">{{ (user.id || user._id) | slice : -8 }}</td>
-            <td class="user-name">{{ user.name }}</td>
-            <td>{{ user.email }}</td>
-            <td>
-              <span
-                class="role-badge"
-                [class.role-admin]="user.role === 'admin'"
-                [class.role-manager]="user.role === 'manager'"
-                [class.role-user]="user.role === 'user'"
-              >
-                {{ user.role }}
-              </span>
-            </td>
-            <td>
-              <span
-                class="badge"
-                [class.badge-success]="user.active"
-                [class.badge-danger]="!user.active"
-              >
-                {{ user.active ? 'Active' : 'Inactive' }}
-              </span>
-            </td>
-            <td>{{ user.createdAt | date : 'mediumDate' }}</td>
-            <td>
-              <div class="action-buttons">
-                @if (user.role !== 'admin') {
-                <button class="action-btn delete-btn" (click)="deleteUser(user.id || user._id || '')" title="Deactivate User">
-                  <i class="pi pi-user-minus"></i>
-                </button>
-                } @else {
-                <span class="system-text">System</span>
-                }
-              </div>
-            </td>
-          </tr>
-          }
-        </tbody>
-      </table>
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-display font-bold text-ink m-0">Users Management</h1>
+      <p class="text-xs text-ink-secondary mt-1">Create accounts, assign roles, reset passwords, and control access.</p>
     </div>
+    <button type="button" (click)="openCreateModal()" class="px-4 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-bold cursor-pointer inline-flex items-center gap-2">
+      <i class="pi pi-user-plus text-xs"></i> Add User
+    </button>
+  </div>
+
+  <!-- Search & Role Filter -->
+  <div class="flex flex-wrap items-center gap-3">
+    <input type="search" [(ngModel)]="searchTerm" (keyup.enter)="loadUsers()" placeholder="Search name or email..."
+      class="px-3.5 py-2 rounded-xl bg-surface border border-line-strong text-xs text-ink w-full sm:w-64" />
+    <select [(ngModel)]="roleFilter" (change)="loadUsers()" class="px-3 py-2 rounded-xl bg-surface border border-line-strong text-xs text-ink">
+      <option value="">All Roles</option>
+      <option value="user">Customer</option>
+      <option value="manager">Manager</option>
+      <option value="admin">Admin</option>
+    </select>
+    <button type="button" (click)="loadUsers()" class="px-3.5 py-2 rounded-xl bg-elevated border border-line-strong text-xs font-semibold text-ink cursor-pointer">
+      Filter
+    </button>
+  </div>
+
+  <!-- Table -->
+  <div class="rounded-2xl bg-surface border border-line shadow-card overflow-hidden">
+    @if (loading) {
+      <div class="py-16 text-center"><i class="pi pi-spin pi-spinner text-3xl text-brand"></i></div>
     } @else {
-    <p class="empty-state">No users found.</p>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-elevated text-ink-secondary uppercase border-b border-line">
+            <tr>
+              <th class="px-4 py-3.5">User</th>
+              <th class="px-4 py-3.5">Role</th>
+              <th class="px-4 py-3.5">Status</th>
+              <th class="px-4 py-3.5">Joined</th>
+              <th class="px-4 py-3.5 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-line">
+            @for (u of users; track (u.id || u._id)) {
+              <tr class="hover:bg-elevated/40">
+                <td class="px-4 py-3">
+                  <div class="font-bold text-ink">{{ u.name }}</div>
+                  <div class="text-ink-muted text-[11px]">{{ u.email }}</div>
+                </td>
+                <td class="px-4 py-3">
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-bold uppercase bg-brand-muted text-brand">{{ u.role }}</span>
+                </td>
+                <td class="px-4 py-3">
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                    [ngClass]="($any(u)).active !== false ? 'bg-brand-muted text-brand' : 'bg-rose-500/15 text-rose-700'">
+                    {{ ($any(u)).active !== false ? 'Active' : 'Inactive' }}
+                  </span>
+                </td>
+                <td class="px-4 py-3 text-ink-muted">{{ ($any(u)).createdAt | date:'mediumDate' }}</td>
+                <td class="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
+                  <button type="button" (click)="openEditModal(u)" class="p-1.5 rounded-lg bg-elevated text-ink-secondary hover:text-brand cursor-pointer" title="Edit User">
+                    <i class="pi pi-pencil text-xs"></i>
+                  </button>
+                  <button type="button" (click)="openResetPassword(u)" class="p-1.5 rounded-lg bg-elevated text-ink-secondary hover:text-amber-600 cursor-pointer" title="Reset Password">
+                    <i class="pi pi-key text-xs"></i>
+                  </button>
+                  @if (u.role !== 'admin') {
+                    <button type="button" (click)="deleteUser(u.id || u._id || '')" class="p-1.5 rounded-lg bg-rose-500/10 text-rose-700 hover:bg-rose-700 hover:text-white cursor-pointer" title="Delete User">
+                      <i class="pi pi-trash text-xs"></i>
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
     }
   </div>
+
+  <!-- Create/Edit User Modal -->
+  @if (showModal) {
+    <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="w-full max-w-md bg-surface border border-line rounded-2xl p-6 space-y-4 shadow-2xl">
+        <div class="flex items-center justify-between border-b border-line pb-3">
+          <h3 class="text-base font-bold text-ink m-0">{{ isEditMode ? 'Edit User' : 'Create User' }}</h3>
+          <button type="button" (click)="closeModal()" class="text-ink-muted hover:text-ink cursor-pointer"><i class="pi pi-times"></i></button>
+        </div>
+        <form [formGroup]="userForm" (ngSubmit)="saveUser()" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-ink-secondary mb-1">Full Name</label>
+            <input type="text" formControlName="name" class="w-full px-3 py-2 text-xs rounded-xl bg-canvas border border-line-strong text-ink" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-ink-secondary mb-1">Email</label>
+            <input type="email" formControlName="email" class="w-full px-3 py-2 text-xs rounded-xl bg-canvas border border-line-strong text-ink" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-ink-secondary mb-1">Phone</label>
+            <input type="text" formControlName="phone" class="w-full px-3 py-2 text-xs rounded-xl bg-canvas border border-line-strong text-ink" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-ink-secondary mb-1">Role</label>
+              <select formControlName="role" class="w-full px-3 py-2 text-xs rounded-xl bg-canvas border border-line-strong text-ink">
+                <option value="user">Customer</option>
+                <option value="manager">Manager</option>
+                <option value="admin">Admin</option>
+              </select>
+            </div>
+            @if (isEditMode) {
+              <label class="flex items-center gap-2 pt-5 cursor-pointer">
+                <input type="checkbox" formControlName="active" class="accent-brand w-4 h-4" />
+                <span class="text-xs font-semibold text-ink">Account Active</span>
+              </label>
+            }
+          </div>
+          @if (!isEditMode) {
+            <div>
+              <label class="block text-xs font-semibold text-ink-secondary mb-1">Initial Password</label>
+              <input type="password" formControlName="password" class="w-full px-3 py-2 text-xs rounded-xl bg-canvas border border-line-strong text-ink" />
+            </div>
+          }
+          <div class="flex justify-end gap-2 pt-3 border-t border-line">
+            <button type="button" (click)="closeModal()" class="px-4 py-2 rounded-xl bg-elevated text-ink text-xs font-semibold cursor-pointer">Cancel</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-brand text-white text-xs font-bold cursor-pointer">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- Reset Password Modal -->
+  @if (showPasswordModal && passwordTargetUser) {
+    <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="w-full max-w-sm bg-surface border border-line rounded-2xl p-6 space-y-4 shadow-2xl">
+        <h3 class="text-base font-bold text-ink m-0">Reset Password</h3>
+        <p class="text-xs text-ink-secondary m-0">Set a new password for <strong>{{ passwordTargetUser.email }}</strong>.</p>
+        <input type="password" [(ngModel)]="newPassword" placeholder="New password (min 6 chars)"
+          class="w-full px-3 py-2 text-xs rounded-xl bg-canvas border border-line-strong text-ink" />
+        <div class="flex justify-end gap-2">
+          <button type="button" (click)="showPasswordModal = false" class="px-4 py-2 rounded-xl bg-elevated text-ink text-xs font-semibold cursor-pointer">Cancel</button>
+          <button type="button" (click)="submitResetPassword()" class="px-4 py-2 rounded-xl bg-brand text-white text-xs font-bold cursor-pointer">Reset Password</button>
+        </div>
+      </div>
+    </div>
   }
 </div>

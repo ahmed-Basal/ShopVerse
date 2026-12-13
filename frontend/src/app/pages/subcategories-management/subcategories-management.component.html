@@ -71,11 +71,13 @@
                           title="Edit">
                     <i class="pi pi-pencil text-xs"></i>
                   </button>
-                  <button (click)="deleteSubcategory(sub.id || sub._id || '')"
-                          class="p-1.5 rounded-lg text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-colors cursor-pointer"
-                          title="Delete">
-                    <i class="pi pi-trash text-xs"></i>
-                  </button>
+                  @if (isSuperAdmin) {
+                    <button (click)="deleteSubcategory(sub.id || sub._id || '')"
+                            class="p-1.5 rounded-lg text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-colors cursor-pointer"
+                            title="Delete">
+                      <i class="pi pi-trash text-xs"></i>
+                    </button>
+                  }
                 </td>
               </tr>
             }
@@ -119,6 +121,17 @@
                 <option [value]="cat.id || cat._id">{{ cat.name }}</option>
               }
             </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-ocean-200 mb-1">Description (Optional)</label>
+            <textarea formControlName="description" rows="2" placeholder="Short description..."
+              class="w-full px-3 py-2 text-xs rounded-xl bg-ocean-900 border border-ocean-500/70 text-ocean-100 focus:outline-none focus:border-blue"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-ocean-200 mb-1">Image (Optional)</label>
+            <input type="file" accept="image/*" (change)="onFileChange($event)" class="w-full text-xs text-ink-secondary" />
           </div>
 
           <div class="pt-4 flex items-center justify-end gap-2 border-t border-ocean-500/50">

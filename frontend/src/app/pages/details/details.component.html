@@ -131,15 +131,19 @@
           <!-- Ratings & Social Proof -->
           <div class="flex flex-wrap items-center gap-4 text-sm">
             <div class="flex items-center gap-1.5 bg-surface border border-line px-3 py-1.5 rounded-xl">
-              <div class="flex text-amber-400 text-xs">
-                @for (star of [1,2,3,4,5]; track star) {
-                  <i class="pi" 
-                     [class.pi-star-fill]="star <= (productDetails.ratingsAverage || 5)"
-                     [class.pi-star]="star > (productDetails.ratingsAverage || 5)"></i>
-                }
-              </div>
-              <span class="font-bold text-ink ml-1">{{ productDetails.ratingsAverage || '4.8' }}</span>
-              <span class="text-ink-secondary text-xs">({{ productDetails.ratingsQuantity || reviewsList.length || 0 }} reviews)</span>
+              @if ((productDetails.ratingsQuantity || 0) > 0) {
+                <div class="flex text-amber-500 text-xs">
+                  @for (star of [1,2,3,4,5]; track star) {
+                    <i class="pi"
+                       [class.pi-star-fill]="star <= (productDetails.ratingsAverage || 0)"
+                       [class.pi-star]="star > (productDetails.ratingsAverage || 0)"></i>
+                  }
+                </div>
+                <span class="font-bold text-ink ml-1">{{ productDetails.ratingsAverage | number:'1.1-1' }}</span>
+                <span class="text-ink-secondary text-xs">({{ productDetails.ratingsQuantity }} reviews)</span>
+              } @else {
+                <span class="text-xs font-medium text-ink-muted">No reviews yet</span>
+              }
             </div>
 
             @if ((productDetails.sold || 0) > 0) {
@@ -185,7 +189,7 @@
                 </span>
               }
             </div>
-            <p class="text-xs text-ink-secondary">Taxes calculated at checkout. Free shipping on orders over $50.</p>
+            <p class="text-xs text-ink-secondary">Free shipping on orders over $100 · Flat $10 shipping under $100.</p>
           </div>
 
           <!-- Short Description -->
@@ -193,8 +197,35 @@
             {{ productDetails.description }}
           </p>
 
-          <!-- Colors Options (if provided) -->
-          @if (productDetails.colors && productDetails.colors.length > 0) {
+          <!-- Product Variants (SKU: Storage / Size / Color) -->
+          @if (productDetails.variants && productDetails.variants.length > 0) {
+            <div class="space-y-2">
+              <label class="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+                Select Option:
+                <span class="text-ink normal-case font-bold">{{ selectedVariant?.sku }}</span>
+              </label>
+              <div class="flex flex-wrap gap-2">
+                @for (v of productDetails.variants; track v.id) {
+                  <button
+                    type="button"
+                    (click)="selectVariant(v)"
+                    [disabled]="v.quantity <= 0"
+                    class="px-3 py-2 text-xs font-semibold rounded-xl border transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed text-start"
+                    [ngClass]="selectedVariant?.id === v.id ? 'border-brand bg-brand-muted text-brand ring-1 ring-brand' : 'border-line-strong bg-surface text-ink hover:border-brand/50'"
+                  >
+                    <div>{{ formatVariantLabel(v) }}</div>
+                    <div class="text-[11px] font-normal text-ink-muted mt-0.5">
+                      @if (v.price) { {{ v.price | appCurrency }} · }
+                      {{ v.quantity > 0 ? (v.quantity + ' in stock') : 'Sold out' }}
+                    </div>
+                  </button>
+                }
+              </div>
+            </div>
+          }
+
+          <!-- Colors Options (if no SKU variants) -->
+          @if ((!productDetails.variants || productDetails.variants.length === 0) && productDetails.colors && productDetails.colors.length > 0) {
             <div class="space-y-2">
               <label class="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
                 Color: <span class="text-ink normal-case font-bold">{{ selectedColor }}</span>
@@ -231,30 +262,35 @@
                 <button
                   type="button"
                   (click)="incrementQty()"
-                  [disabled]="quantity >= (productDetails.quantity || 99)"
+                  [disabled]="quantity >= availableStock || availableStock <= 0"
                   class="w-10 h-10 flex items-center justify-center rounded-xl text-ink-secondary hover:text-ink hover:bg-ocean-800 disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
                 >
                   <i class="pi pi-plus text-xs"></i>
                 </button>
               </div>
 
-              <!-- Main Add to Cart Button -->
-              @if (!productDetails.isAddedToCart) {
-                <button
-                  type="button"
-                  (click)="addToCart(productDetails)"
-                  class="flex-1 h-12 px-6 rounded-lg bg-ink hover:bg-brand text-white font-semibold text-sm transition-colors flex items-center justify-center gap-2 group cursor-pointer"
-                >
-                  <i class="pi pi-shopping-cart text-lg transition-transform group-hover:scale-110"></i>
-                  <span>ADD TO CART • ${{ totalPrice | number:'1.2-2' }}</span>
-                </button>
-              } @else {
+              <!-- Main Add to Cart Button (Always allows adding variants; disabled when out of stock) -->
+              <button
+                type="button"
+                (click)="addToCart(productDetails)"
+                [disabled]="availableStock <= 0"
+                class="flex-1 h-12 px-6 rounded-xl bg-brand hover:bg-brand-hover text-white font-semibold text-sm transition-colors flex items-center justify-center gap-2 group cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <i class="pi pi-shopping-cart text-lg"></i>
+                @if (availableStock <= 0) {
+                  <span>OUT OF STOCK</span>
+                } @else {
+                  <span>ADD TO CART • {{ totalPrice | appCurrency }}</span>
+                }
+              </button>
+
+              @if (productDetails.isAddedToCart) {
                 <a
                   routerLink="/cart"
-                  class="flex-1 h-12 px-6 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm tracking-wide shadow-lg shadow-emerald-500/25 transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer"
+                  class="h-12 px-4 rounded-xl bg-elevated border border-brand text-brand hover:bg-brand-muted font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
                 >
-                  <i class="pi pi-check-circle text-lg"></i>
-                  <span>VIEW IN CART</span>
+                  <i class="pi pi-check-circle"></i>
+                  <span>View Cart</span>
                 </a>
               }
 
@@ -532,9 +568,9 @@
                 </p>
                 <a
                   routerLink="/login"
-                  class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-ocean-800 hover:bg-ocean-700 border border-line-strong text-xs font-bold text-white transition-colors"
+                  class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-xs font-bold text-white transition-colors"
                 >
-                  <i class="pi pi-sign-in text-xs text-brand"></i>
+                  <i class="pi pi-sign-in text-xs"></i>
                   <span>Log In to Your Account</span>
                 </a>
               </div>
@@ -565,12 +601,14 @@
                         <div>
                           <div class="flex items-center gap-2">
                             <span class="text-sm font-bold text-ink capitalize">{{ rev.user?.name || 'Anonymous User' }}</span>
-                            <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center gap-1">
-                              <i class="pi pi-check text-[8px]"></i> Verified
-                            </span>
+                            @if (($any(rev)).isVerifiedPurchase) {
+                              <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-brand-muted border border-brand/30 text-brand flex items-center gap-1">
+                                <i class="pi pi-check text-[8px]"></i> Verified Purchase
+                              </span>
+                            }
                           </div>
                           <!-- Stars -->
-                          <div class="flex text-amber-400 text-xs mt-0.5">
+                          <div class="flex text-amber-500 text-xs mt-0.5">
                             @for (star of [1,2,3,4,5]; track star) {
                               <i class="pi"
                                  [class.pi-star-fill]="star <= rev.ratings"
@@ -579,11 +617,40 @@
                           </div>
                         </div>
                       </div>
-                      <span class="text-xs text-ink-muted">{{ rev.createdAt | date:'mediumDate' }}</span>
+                      <div class="flex items-center gap-2">
+                        <span class="text-xs text-ink-muted">{{ rev.createdAt | date:'mediumDate' }}</span>
+                        @if (isOwnReview(rev)) {
+                          <button type="button" (click)="startEditReview(rev)" class="p-1.5 rounded-lg bg-elevated text-ink-secondary hover:text-brand cursor-pointer" title="Edit Review">
+                            <i class="pi pi-pencil text-xs"></i>
+                          </button>
+                          <button type="button" (click)="deleteOwnReview(rev)" class="p-1.5 rounded-lg bg-elevated text-rose-700 hover:bg-rose-500/10 cursor-pointer" title="Delete Review">
+                            <i class="pi pi-trash text-xs"></i>
+                          </button>
+                        }
+                      </div>
                     </div>
-                    <p class="text-sm text-ink-secondary leading-relaxed pl-12">
-                      {{ rev.title }}
-                    </p>
+
+                    @if (editingReviewId === (rev.id || rev._id)) {
+                      <div class="pl-12 pt-2 space-y-2.5">
+                        <div class="flex items-center gap-1">
+                          @for (star of [1,2,3,4,5]; track star) {
+                            <button type="button" (click)="editReviewRatings = star" class="text-lg cursor-pointer"
+                              [class.text-amber-500]="star <= editReviewRatings" [class.text-ink-muted]="star > editReviewRatings">
+                              <i class="pi pi-star-fill"></i>
+                            </button>
+                          }
+                        </div>
+                        <textarea [(ngModel)]="editReviewTitle" rows="2" class="w-full px-3 py-2 rounded-xl bg-canvas border border-line-strong text-sm text-ink"></textarea>
+                        <div class="flex gap-2">
+                          <button type="button" (click)="saveEditedReview(rev)" class="px-3.5 py-1.5 rounded-lg bg-brand text-white text-xs font-bold cursor-pointer">Save</button>
+                          <button type="button" (click)="cancelEditReview()" class="px-3.5 py-1.5 rounded-lg bg-elevated text-ink text-xs font-semibold cursor-pointer">Cancel</button>
+                        </div>
+                      </div>
+                    } @else {
+                      <p class="text-sm text-ink-secondary leading-relaxed pl-12">
+                        {{ rev.title }}
+                      </p>
+                    }
                   </div>
                 }
 
@@ -618,6 +685,29 @@
 
         </div>
       </div>
+
+      <!-- Related Products -->
+      @if (relatedProducts.length > 0) {
+        <div class="pt-10 border-t border-line space-y-5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xl font-display font-bold text-ink m-0">You Might Also Like</h3>
+            <a routerLink="/products" class="text-xs font-semibold text-brand hover:underline">View All</a>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            @for (rel of relatedProducts; track rel.id) {
+              <a [routerLink]="['/details', rel.id]" class="group rounded-2xl bg-surface border border-line hover:border-brand/50 overflow-hidden shadow-card transition-all flex flex-col">
+                <div class="h-40 bg-frame border-b border-line flex items-center justify-center p-3">
+                  <img [src]="rel.imageCover | imageUrl" [alt]="rel.title" class="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform" />
+                </div>
+                <div class="p-3.5 space-y-1">
+                  <p class="text-xs font-bold text-ink line-clamp-1 m-0 group-hover:text-brand">{{ rel.title }}</p>
+                  <p class="text-sm font-extrabold text-brand m-0 tabular-nums">{{ (rel.priceAfterDiscount || rel.price) | appCurrency }}</p>
+                </div>
+              </a>
+            }
+          </div>
+        </div>
+      }
 
     } @else {
       <!-- Skeleton Loading State -->

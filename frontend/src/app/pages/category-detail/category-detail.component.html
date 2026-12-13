@@ -13,7 +13,7 @@
   <div class="p-6 md:p-8 rounded-2xl bg-ocean-800 border border-ocean-500/50 shadow-card mb-8 flex flex-col sm:flex-row items-center gap-6">
     <div class="w-20 h-20 rounded-2xl bg-white p-3 flex items-center justify-center shadow-md">
       @if (category?.image) {
-        <img [src]="category?.image" [alt]="category?.name" class="max-h-full max-w-full object-contain" />
+        <img [src]="category?.image | imageUrl" [alt]="category?.name" class="max-h-full max-w-full object-contain" />
       } @else {
         <i class="pi pi-th-large text-ocean-700 text-3xl"></i>
       }
@@ -108,7 +108,14 @@
             </div>
 
             <div class="pt-2 border-t border-line flex items-center justify-between">
-              <span class="text-base font-extrabold text-ink tabular-nums">${{ product.price }}</span>
+              <div class="flex flex-col tabular-nums">
+                @if (product.priceAfterDiscount && product.priceAfterDiscount < product.price) {
+                  <span class="text-base font-extrabold text-brand">${{ product.priceAfterDiscount }}</span>
+                  <span class="text-xs text-ink-muted line-through">${{ product.price }}</span>
+                } @else {
+                  <span class="text-base font-extrabold text-ink">${{ product.price }}</span>
+                }
+              </div>
               <button (click)="addToCart(product)"
                       [class.bg-emerald-500]="product.isAddedToCart"
                       [class.bg-blue]="!product.isAddedToCart"

@@ -1,5 +1,9 @@
 export const environment = {
   production: true,
-  apiUrl: 'http://localhost:8000',
-  stripePublishableKey: 'pk_test_51SsbnyGb68ErLqP1BkCrwb11r34YKDFc2mVlJNF1cn2PgpdBfoA8OcUUQ79AJ5y6VKsuF6qhi9AtQe0KKeIk9MIH00JZrdKZPK'
+  apiUrl: 'https://shopverse-web-livid.vercel.app',
+  stripePublishableKey: 'pk_test_replace_in_ci',
+  currency: 'USD',
+  currencySymbol: '$',
+  shippingFee: 10,
+  freeShippingThreshold: 100,
 };

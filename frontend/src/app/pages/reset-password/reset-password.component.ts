@@ -44,7 +44,7 @@ export class ResetPasswordComponent implements OnInit {
     this.passwordControl = new FormControl('', [
       Validators.required,
       Validators.minLength(6),
-      Validators.maxLength(20),
+      Validators.maxLength(64),
     ]);
     this.confirmPasswordControl = new FormControl('', [
       Validators.required,

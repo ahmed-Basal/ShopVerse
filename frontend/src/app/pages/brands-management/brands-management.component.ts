@@ -3,12 +3,14 @@ import { Component, OnInit } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, FormsModule, Validators } from '@angular/forms';
 import { BrandModel } from '../../core/models/brand/brand.model';
 import { BrandService } from '../../core/service/brand.service';
+import { AuthService } from '../../core/service/auth.service';
 import { NotifecationsService } from '../../core/service/notifecations.service';
+import { ImageUrlPipe } from '../../core/pipes/image-url.pipe';
 
 @Component({
   selector: 'app-brands-management',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, ImageUrlPipe],
   templateUrl: './brands-management.component.html',
   styleUrls: [],
 })
@@ -18,6 +20,7 @@ export class BrandsManagementComponent implements OnInit {
   loading = false;
   showModal = false;
   isEditMode = false;
+  isSuperAdmin = false;
   currentBrandId = '';
   searchTerm = '';
   selectedFile: File | null = null;
@@ -27,12 +30,14 @@ export class BrandsManagementComponent implements OnInit {
 
   constructor(
     private _brandService: BrandService,
+    private _auth: AuthService,
     private _toast: NotifecationsService
   ) {
     this.initForm();
   }
 
   ngOnInit(): void {
+    this.isSuperAdmin = this._auth.isSuperAdmin();
     this.loadBrands();
   }
 

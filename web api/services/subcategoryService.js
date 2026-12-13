@@ -1,32 +1,28 @@
 const asyncHandler = require("express-async-handler");
 const { v4: uuidv4 } = require("uuid");
 const sharp = require("sharp");
+const slugify = require("slugify");
 const ApiError = require("../utils/apiError");
 const { uploadSingleImage } = require("../middlewares/uploadImageMiddleware");
+const { saveImage, deleteImage, buildImageUrl } = require("../utils/storage");
+const { parsePagination, buildPaginationResult } = require("../utils/pagination");
 const prisma = require("../config/prismaClient");
-
-const buildImageUrl = (filename) => {
-  if (!filename) return null;
-  if (filename.startsWith("http") || filename.startsWith("data:")) return filename;
-  return `${process.env.BASE_URL || "http://localhost:8000"}/subcategories/${filename}`;
-};
 
 exports.uploadSubCategoryImage = uploadSingleImage("image");
 
 exports.resizeImage = asyncHandler(async (req, res, next) => {
-  const filename = `subcategory-${uuidv4()}-${Date.now()}.jpeg`;
   if (req.file) {
-    await sharp(req.file.buffer)
-      .resize(600, 600)
+    const filename = `subcategory-${uuidv4()}-${Date.now()}.jpeg`;
+    const buffer = await sharp(req.file.buffer)
+      .resize(600, 600, { fit: "inside", withoutEnlargement: true })
       .toFormat("jpeg")
-      .jpeg({ quality: 95 })
-      .toFile(`uploads/subcategories/${filename}`);
-    req.body.image = filename;
+      .jpeg({ quality: 90 })
+      .toBuffer();
+    req.body.image = await saveImage(buffer, "subcategories", filename);
   }
   next();
 });
 
-// Middleware: filter subcategories by category
 exports.setCategoryIdToBody = (req, res, next) => {
   if (!req.body.categoryId) req.body.categoryId = req.body.category || req.params.categoryId;
   if (!req.body.category) req.body.category = req.body.categoryId;
@@ -35,13 +31,13 @@ exports.setCategoryIdToBody = (req, res, next) => {
 
 exports.createFilterObj = (req, res, next) => {
   if (req.params.categoryId) req.filterObj = { categoryId: req.params.categoryId };
+  else if (req.query.category) req.filterObj = { categoryId: req.query.category };
+  else if (req.query.categoryId) req.filterObj = { categoryId: req.query.categoryId };
   next();
 };
 
 exports.getSubCategories = asyncHandler(async (req, res) => {
-  const page = parseInt(req.query.page) || 1;
-  const limit = parseInt(req.query.limit) || 50;
-  const skip = (page - 1) * limit;
+  const { page, limit, skip } = parsePagination(req.query, 50, 100);
   const where = req.filterObj || {};
 
   const [total, subcategories] = await Promise.all([
@@ -61,15 +57,14 @@ exports.getSubCategories = asyncHandler(async (req, res) => {
     }),
   ]);
 
-  const paginationResult = { currentPage: page, limit, numberOfPages: Math.ceil(total / limit) };
   res.status(200).json({
     results: subcategories.length,
-    paginationResult,
+    paginationResult: buildPaginationResult(total, page, limit),
     data: subcategories.map((s) => ({
       ...s,
       _id: s.id,
       category: s.category ? { ...s.category, _id: s.category.id } : null,
-      image: buildImageUrl(s.image),
+      image: buildImageUrl(s.image, "subcategories"),
     })),
   });
 });
@@ -90,7 +85,7 @@ exports.getSubCategory = asyncHandler(async (req, res, next) => {
       ...subcategory,
       _id: subcategory.id,
       category: subcategory.category ? { ...subcategory.category, _id: subcategory.category.id } : null,
-      image: buildImageUrl(subcategory.image),
+      image: buildImageUrl(subcategory.image, "subcategories"),
     },
   });
 });
@@ -98,43 +93,46 @@ exports.getSubCategory = asyncHandler(async (req, res, next) => {
 exports.createSubCategory = asyncHandler(async (req, res) => {
   const sub = await prisma.subCategory.create({
     data: {
-      name: req.body.name,
-      slug: req.body.slug || req.body.name?.toLowerCase().replace(/\s+/g, "-"),
+      name: req.body.name.trim(),
+      slug: req.body.slug || slugify(req.body.name, { lower: true }),
       description: req.body.description || null,
       image: req.body.image || null,
       categoryId: req.body.categoryId || req.body.category,
     },
     include: { category: { select: { id: true, name: true } } },
   });
-  res.status(201).json({ data: { ...sub, _id: sub.id, image: buildImageUrl(sub.image) } });
+  res.status(201).json({
+    data: { ...sub, _id: sub.id, image: buildImageUrl(sub.image, "subcategories") },
+  });
 });
 
 exports.updateSubCategory = asyncHandler(async (req, res, next) => {
-  try {
-    const data = {};
-    if (req.body.name !== undefined) data.name = req.body.name;
-    if (req.body.slug !== undefined) data.slug = req.body.slug;
-    if (req.body.description !== undefined) data.description = req.body.description;
-    if (req.body.image !== undefined) data.image = req.body.image;
-    if (req.body.categoryId || req.body.category) data.categoryId = req.body.categoryId || req.body.category;
+  const existing = await prisma.subCategory.findUnique({ where: { id: req.params.id } });
+  if (!existing) return next(new ApiError(`No subcategory for this id ${req.params.id}`, 404));
 
-    const sub = await prisma.subCategory.update({
-      where: { id: req.params.id },
-      data,
-    });
-    res.status(200).json({ data: { ...sub, _id: sub.id, image: buildImageUrl(sub.image) } });
-  } catch (err) {
-    if (err.code === "P2025") return next(new ApiError(`No subcategory for this id ${req.params.id}`, 404));
-    throw err;
+  const data = {};
+  if (req.body.name !== undefined) {
+    data.name = req.body.name.trim();
+    data.slug = req.body.slug || slugify(data.name, { lower: true });
   }
+  if (req.body.description !== undefined) data.description = req.body.description;
+  if (req.body.image !== undefined) data.image = req.body.image;
+  if (req.body.categoryId || req.body.category) data.categoryId = req.body.categoryId || req.body.category;
+
+  const sub = await prisma.subCategory.update({ where: { id: req.params.id }, data });
+  if (req.body.image && existing.image && existing.image !== req.body.image) {
+    await deleteImage("subcategories", existing.image);
+  }
+  res.status(200).json({
+    data: { ...sub, _id: sub.id, image: buildImageUrl(sub.image, "subcategories") },
+  });
 });
 
 exports.deleteSubCategory = asyncHandler(async (req, res, next) => {
-  try {
-    await prisma.subCategory.delete({ where: { id: req.params.id } });
-    res.status(204).send();
-  } catch (err) {
-    if (err.code === "P2025") return next(new ApiError(`No subcategory for this id ${req.params.id}`, 404));
-    throw err;
-  }
+  const existing = await prisma.subCategory.findUnique({ where: { id: req.params.id } });
+  if (!existing) return next(new ApiError(`No subcategory for this id ${req.params.id}`, 404));
+
+  await prisma.subCategory.delete({ where: { id: req.params.id } });
+  if (existing.image) await deleteImage("subcategories", existing.image);
+  res.status(204).send();
 });

@@ -6,8 +6,18 @@ const {
   filterOrderForLoggedUser,
   updateOrderToPaid,
   updateOrderToDelivered,
+  updateOrderStatus,
+  cancelOrder,
+  refundOrder,
   checkoutSession,
 } = require("../services/orderService");
+
+const {
+  createOrderValidator,
+  orderIdValidator,
+  updateOrderStatusValidator,
+  cancelOrderValidator,
+} = require("../utils/validators/orderValidator");
 
 const authService = require("../services/authService");
 
@@ -15,28 +25,69 @@ const router = express.Router();
 
 router.use(authService.protectOrApiKey);
 
-router.route("/checkout-session/:cartId")
-  .get(authService.allowedTo("user", "admin", "manager"), checkoutSession)
-  .post(authService.allowedTo("user", "admin", "manager"), checkoutSession);
+// Stripe checkout session (POST only — side-effectful)
+router.post(
+  "/checkout-session/:cartId",
+  authService.allowedTo("user", "admin", "manager"),
+  createOrderValidator,
+  checkoutSession
+);
 
-router.route("/:cartId").post(authService.allowedTo("user", "admin", "manager"), createCashOrder);
+// Cash on Delivery order
+router.post(
+  "/:cartId",
+  authService.allowedTo("user", "admin", "manager"),
+  createOrderValidator,
+  createCashOrder
+);
+
 router.get(
   "/",
   authService.allowedTo("user", "admin", "manager"),
   filterOrderForLoggedUser,
-  findAllOrders,
+  findAllOrders
 );
-router.get("/:id", findSpecificOrder);
+
+router.get(
+  "/:id",
+  authService.allowedTo("user", "admin", "manager"),
+  orderIdValidator,
+  findSpecificOrder
+);
+
+router.put(
+  "/:id/cancel",
+  authService.allowedTo("user", "admin", "manager"),
+  cancelOrderValidator,
+  cancelOrder
+);
+
+router.put(
+  "/:id/status",
+  authService.allowedTo("admin", "manager"),
+  updateOrderStatusValidator,
+  updateOrderStatus
+);
+
+router.post(
+  "/:id/refund",
+  authService.allowedTo("admin", "manager"),
+  orderIdValidator,
+  refundOrder
+);
 
 router.put(
   "/:id/pay",
   authService.allowedTo("admin", "manager"),
-  updateOrderToPaid,
+  orderIdValidator,
+  updateOrderToPaid
 );
+
 router.put(
   "/:id/deliver",
   authService.allowedTo("admin", "manager"),
-  updateOrderToDelivered,
+  orderIdValidator,
+  updateOrderToDelivered
 );
 
 module.exports = router;

@@ -5,9 +5,7 @@ const {
   updateBrandValidator,
   deleteBrandValidator,
 } = require("../utils/validators/brandValidator");
-
 const authService = require("../services/authService");
-
 const {
   getBrands,
   getBrand,
@@ -27,10 +25,11 @@ router
     authService.protectOrApiKey,
     authService.allowedTo("admin", "manager"),
     uploadBrandImage,
-    resizeImage,
     createBrandValidator,
-    createBrand,
+    resizeImage,
+    createBrand
   );
+
 router
   .route("/:id")
   .get(getBrandValidator, getBrand)
@@ -38,15 +37,15 @@ router
     authService.protectOrApiKey,
     authService.allowedTo("admin", "manager"),
     uploadBrandImage,
-    resizeImage,
     updateBrandValidator,
-    updateBrand,
+    resizeImage,
+    updateBrand
   )
   .delete(
     authService.protectOrApiKey,
     authService.allowedTo("admin"),
     deleteBrandValidator,
-    deleteBrand,
+    deleteBrand
   );
 
 module.exports = router;

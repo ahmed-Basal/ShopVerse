@@ -1,5 +1,4 @@
 const express = require("express");
-
 const {
   addProductToCart,
   getLoggedUserCart,
@@ -8,22 +7,33 @@ const {
   updateCartItemQuantity,
   applyCoupon,
 } = require("../services/cartService");
+
+const {
+  addToCartValidator,
+  updateCartQtyValidator,
+  applyCouponValidator,
+} = require("../utils/validators/cartValidator");
+
 const authService = require("../services/authService");
 
 const router = express.Router();
 
-router.use(authService.protectOrApiKey, authService.allowedTo("user", "admin", "manager"));
+router.use(
+  authService.protectOrApiKey,
+  authService.allowedTo("user", "admin", "manager")
+);
+
 router
   .route("/")
-  .post(addProductToCart)
+  .post(addToCartValidator, addProductToCart)
   .get(getLoggedUserCart)
   .delete(clearCart);
 
-router.put("/applyCoupon", applyCoupon);
+router.put("/applyCoupon", applyCouponValidator, applyCoupon);
 
 router
   .route("/:itemId")
-  .put(updateCartItemQuantity)
+  .put(updateCartQtyValidator, updateCartItemQuantity)
   .delete(removeSpecificCartItem);
 
 module.exports = router;

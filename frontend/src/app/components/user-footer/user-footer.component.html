@@ -1,45 +1,48 @@
-<footer class="site-footer">
-  <div class="container">
-    <div class="footer-grid">
-      <div class="footer-col">
-        <h4 class="footer-title">Quick Links</h4>
-        <ul class="footer-links">
-          <li><a routerLink="/">Home</a></li>
-          <li><a routerLink="/products">Products</a></li>
+<footer class="site-footer bg-surface border-t border-line text-ink-secondary no-print">
+  <div class="max-w-7xl mx-auto px-4 py-12">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-8">
+      <div>
+        <h4 class="font-display font-bold text-sm text-ink mb-3 uppercase tracking-wider">Quick Links</h4>
+        <ul class="space-y-2 text-sm">
+          <li><a routerLink="/home" class="hover:text-brand transition-colors">Home</a></li>
+          <li><a routerLink="/products" class="hover:text-brand transition-colors">Products</a></li>
+          <li><a routerLink="/categories" class="hover:text-brand transition-colors">Categories</a></li>
+          <li><a routerLink="/brands" class="hover:text-brand transition-colors">Brands</a></li>
         </ul>
       </div>
 
-      <div class="footer-col">
-        <h4 class="footer-title">Support</h4>
-        <ul class="footer-links">
-          <li><a routerLink="/faq">FAQ</a></li>
-          <li><a routerLink="/shipping">Shipping Info</a></li>
-          <li><a routerLink="/returns">Returns</a></li>
-          <li><a routerLink="/privacy">Privacy Policy</a></li>
+      <div>
+        <h4 class="font-display font-bold text-sm text-ink mb-3 uppercase tracking-wider">Support</h4>
+        <ul class="space-y-2 text-sm">
+          <li><a routerLink="/faq" class="hover:text-brand transition-colors">FAQ</a></li>
+          <li><a routerLink="/shipping" class="hover:text-brand transition-colors">Shipping Info</a></li>
+          <li><a routerLink="/returns" class="hover:text-brand transition-colors">Returns Policy</a></li>
+          <li><a routerLink="/privacy" class="hover:text-brand transition-colors">Privacy Policy</a></li>
         </ul>
       </div>
 
-      <div class="footer-col">
-        <h4 class="footer-title">Get in Touch</h4>
-        <ul class="footer-contact">
-          <li>
-            <i class="pi pi-envelope"></i>
-            <span>support&#64;example.com</span>
+      <div>
+        <h4 class="font-display font-bold text-sm text-ink mb-3 uppercase tracking-wider">Get in Touch</h4>
+        <ul class="space-y-2 text-sm">
+          <li class="flex items-center gap-2">
+            <i class="pi pi-envelope text-brand"></i>
+            <span>support&#64;shopverse.store</span>
           </li>
-          <li>
-            <i class="pi pi-phone"></i>
-            <span>+20 100 000 0000</span>
+          <li class="flex items-center gap-2">
+            <i class="pi pi-phone text-brand"></i>
+            <span>+1 (800) 555-0199</span>
+          </li>
+          <li class="flex items-center gap-2">
+            <i class="pi pi-clock text-brand"></i>
+            <span>Mon – Sat · 9:00 AM – 8:00 PM UTC</span>
           </li>
         </ul>
       </div>
     </div>
 
-    <hr class="footer-divider" />
-
-    <div class="copyright-area">
-      <p class="copyright-text">
-        &copy; {{ currentYear }} All Rights Reserved
-      </p>
+    <div class="mt-10 pt-6 border-t border-line flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-ink-muted">
+      <p>&copy; {{ currentYear }} ShopVerse Commerce. All rights reserved.</p>
+      <p>Free shipping on orders over $100 · Secure Stripe & COD Checkout</p>
     </div>
   </div>
 </footer>

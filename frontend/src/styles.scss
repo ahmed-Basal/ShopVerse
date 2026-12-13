@@ -49,6 +49,56 @@
   --text-color-secondary: #4D525E;
 }
 
+/* ===== DARK EDITORIAL THEME TOKENS ===== */
+html.dark {
+  color-scheme: dark;
+  --clr-bg-base: #111317;
+  --clr-bg-elevated: #181B21;
+  --clr-bg-surface: #20242C;
+  --clr-bg-subtle: #282D37;
+  --clr-img-frame: #1F232B;
+
+  --clr-accent: #18A179;
+  --clr-accent-hover: #148C68;
+  --clr-accent-active: #0F7355;
+  --clr-accent-light: #22C393;
+  --clr-accent-muted: rgba(24, 161, 121, 0.16);
+  --clr-accent-soft: rgba(24, 161, 121, 0.14);
+  --clr-accent-border: rgba(24, 161, 121, 0.35);
+
+  --clr-text-primary: #F3F4F6;
+  --clr-text-secondary: #B8C0CC;
+  --clr-text-muted: #8B94A3;
+  --clr-text-on-accent: #FFFFFF;
+
+  --clr-border: #2B313C;
+  --clr-border-strong: #3C4454;
+  --clr-border-accent: rgba(24, 161, 121, 0.4);
+
+  --surface-ground: #111317;
+  --surface-section: #181B21;
+  --surface-card: #181B21;
+  --surface-overlay: #20242C;
+  --surface-border: #2B313C;
+  --surface-hover: #282D37;
+  --text-color: #F3F4F6;
+  --text-color-secondary: #B8C0CC;
+}
+
+html[dir="rtl"] body {
+  font-family: 'Cairo', 'Manrope', system-ui, sans-serif;
+}
+
+@media print {
+  app-user-nav, app-user-footer, .no-print {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+  }
+}
+
 *, *::before, *::after {
   box-sizing: border-box;
 }

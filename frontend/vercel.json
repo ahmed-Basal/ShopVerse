@@ -1,0 +1,30 @@
+{
+  "buildCommand": "npx ng build --configuration production --prerender=false",
+  "outputDirectory": "dist/ecommerce/browser",
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "https://shopverse-api-six.vercel.app/api/$1"
+    },
+    {
+      "source": "/webhook-checkout",
+      "destination": "https://shopverse-api-six.vercel.app/webhook-checkout"
+    },
+    {
+      "source": "/health",
+      "destination": "https://shopverse-api-six.vercel.app/health"
+    },
+    {
+      "source": "/ready",
+      "destination": "https://shopverse-api-six.vercel.app/ready"
+    },
+    {
+      "source": "/uploads/(.*)",
+      "destination": "https://shopverse-api-six.vercel.app/uploads/$1"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

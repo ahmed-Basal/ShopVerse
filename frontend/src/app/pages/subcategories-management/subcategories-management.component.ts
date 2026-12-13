@@ -5,6 +5,7 @@ import { SubcategoryModel } from '../../core/models/subcategory/subcategory.mode
 import { CategoryModel } from '../../core/models/category/category.model';
 import { SubcategoryService } from '../../core/service/subcategory.service';
 import { CategoryService } from '../../core/service/category.service';
+import { AuthService } from '../../core/service/auth.service';
 import { NotifecationsService } from '../../core/service/notifecations.service';
 
 @Component({
@@ -21,20 +22,24 @@ export class SubcategoriesManagementComponent implements OnInit {
   loading = false;
   showModal = false;
   isEditMode = false;
+  isSuperAdmin = false;
   currentSubId = '';
   searchTerm = '';
+  selectedFile: File | null = null;
 
   subForm!: FormGroup;
 
   constructor(
     private _subService: SubcategoryService,
     private _catService: CategoryService,
+    private _auth: AuthService,
     private _toast: NotifecationsService
   ) {
     this.initForm();
   }
 
   ngOnInit(): void {
+    this.isSuperAdmin = this._auth.isSuperAdmin();
     this.loadData();
   }
 
@@ -42,7 +47,13 @@ export class SubcategoriesManagementComponent implements OnInit {
     this.subForm = new FormGroup({
       name: new FormControl('', [Validators.required, Validators.minLength(2)]),
       category: new FormControl('', [Validators.required]),
+      description: new FormControl(''),
     });
+  }
+
+  onFileChange(event: any): void {
+    const file = event.target?.files?.[0];
+    this.selectedFile = file || null;
   }
 
   loadData(): void {
@@ -80,9 +91,11 @@ export class SubcategoriesManagementComponent implements OnInit {
   openCreate(): void {
     this.isEditMode = false;
     this.currentSubId = '';
+    this.selectedFile = null;
     this.subForm.reset({
       name: '',
       category: this.categories[0]?.id || this.categories[0]?._id || '',
+      description: '',
     });
     this.showModal = true;
   }
@@ -90,6 +103,7 @@ export class SubcategoriesManagementComponent implements OnInit {
   openEdit(sub: SubcategoryModel): void {
     this.isEditMode = true;
     this.currentSubId = sub.id || sub._id || '';
+    this.selectedFile = null;
     const catId =
       typeof sub.category === 'string'
         ? sub.category
@@ -97,6 +111,7 @@ export class SubcategoriesManagementComponent implements OnInit {
     this.subForm.patchValue({
       name: sub.name,
       category: catId,
+      description: (sub as any).description || '',
     });
     this.showModal = true;
   }
@@ -108,10 +123,12 @@ export class SubcategoriesManagementComponent implements OnInit {
   saveSubcategory(): void {
     if (this.subForm.invalid) return;
 
-    const { name, category } = this.subForm.value;
+    const { name, category, description } = this.subForm.value;
     const formData = new FormData();
     formData.append('name', name);
     formData.append('category', category);
+    if (description !== undefined && description !== null) formData.append('description', description);
+    if (this.selectedFile) formData.append('image', this.selectedFile);
 
     if (this.isEditMode) {
       this._subService.updateSubcategory(this.currentSubId, formData).subscribe({

@@ -8,13 +8,13 @@ import { CartService } from '../../../core/service/cart.service';
 import { WishlistService } from '../../../core/service/wishlist.service';
 import { AuthService } from '../../../core/service/auth.service';
 import { NotifecationsService } from '../../../core/service/notifecations.service';
-import { EmptyComponent } from '../../empty/empty.component';
 import { ImageUrlPipe } from '../../../core/pipes/image-url.pipe';
+import { AppCurrencyPipe } from '../../../core/pipes/app-currency.pipe';
 
 @Component({
   selector: 'app-card',
   standalone: true,
-  imports: [NgClass, CommonModule, ButtonModule, RouterLink, MessagesModule, EmptyComponent, ImageUrlPipe],
+  imports: [NgClass, CommonModule, ButtonModule, RouterLink, MessagesModule, ImageUrlPipe, AppCurrencyPipe],
   templateUrl: './card.component.html',
   styleUrl: './card.component.scss',
 })
@@ -34,31 +34,21 @@ export class CardComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.loadWishlist();
-  }
-
-  loadWishlist(): void {
+    this._wishlist.wishlistIds$.subscribe((ids) => {
+      this.wishlistProductIds = ids;
+    });
     if (this._auth.authorized()) {
-      this._wishlist.getWishlist().subscribe({
-        next: (res) => {
-          const items = res.data || [];
-          items.forEach((item: any) => {
-            const id = item._id || item.id;
-            if (id) this.wishlistProductIds.add(id);
-          });
-        },
-        error: (err) => {
-          console.warn('Failed to load card wishlist state:', err);
-        }
-      });
+      this._wishlist.ensureLoaded();
     }
   }
 
   addToCart(product: ProductModel) {
+    if ((product.quantity ?? 1) <= 0) return;
     this._cartService.addToCart(product);
   }
 
   toggleCart(product: ProductModel) {
+    if ((product.quantity ?? 1) <= 0) return;
     this._cartService.toggleCart(product);
   }
 
@@ -74,23 +64,13 @@ export class CardComponent implements OnInit {
 
     if (this.wishlistProductIds.has(productId)) {
       this._wishlist.removeFromWishlist(productId).subscribe({
-        next: () => {
-          this.wishlistProductIds.delete(productId);
-          this._toast.showSuccess('Success', 'Removed from favorites.');
-        },
-        error: (err) => {
-          this._toast.showError('Error', err.error?.message || 'Failed to remove from wishlist.');
-        }
+        next: () => this._toast.showSuccess('Success', 'Removed from favorites.'),
+        error: (err) => this._toast.showError('Error', err.error?.message || 'Failed to remove from wishlist.')
       });
     } else {
       this._wishlist.addToWishlist(productId).subscribe({
-        next: () => {
-          this.wishlistProductIds.add(productId);
-          this._toast.showSuccess('Success', 'Added to favorites.');
-        },
-        error: (err) => {
-          this._toast.showError('Error', err.error?.message || 'Failed to add to wishlist.');
-        }
+        next: () => this._toast.showSuccess('Success', 'Added to favorites.'),
+        error: (err) => this._toast.showError('Error', err.error?.message || 'Failed to add to wishlist.')
       });
     }
   }

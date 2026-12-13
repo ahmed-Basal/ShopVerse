@@ -1,16 +1,8 @@
 const express = require("express");
-
-const {
-  createSubCategoryValidator,
-  getSubCategoryValidator,
-  updateSubCategoryValidator,
-  deleteSubCategoryValidator,
-} = require("../utils/validators/subcategoryValidator");
-
 const {
   createSubCategory,
-  getSubCategories,
   getSubCategory,
+  getSubCategories,
   updateSubCategory,
   deleteSubCategory,
   setCategoryIdToBody,
@@ -18,10 +10,14 @@ const {
   uploadSubCategoryImage,
   resizeImage,
 } = require("../services/subcategoryService");
-
+const {
+  createSubCategoryValidator,
+  getSubCategoryValidator,
+  updateSubCategoryValidator,
+  deleteSubCategoryValidator,
+} = require("../utils/validators/subcategoryValidator");
 const authService = require("../services/authService");
 
-// Allow mergeParams to support nested routes (e.g. /api/v1/categories/:categoryId/subcategories)
 const router = express.Router({ mergeParams: true });
 
 router
@@ -30,9 +26,9 @@ router
     authService.protectOrApiKey,
     authService.allowedTo("admin", "manager"),
     uploadSubCategoryImage,
-    resizeImage,
     setCategoryIdToBody,
     createSubCategoryValidator,
+    resizeImage,
     createSubCategory
   )
   .get(createFilterObj, getSubCategories);
@@ -44,8 +40,8 @@ router
     authService.protectOrApiKey,
     authService.allowedTo("admin", "manager"),
     uploadSubCategoryImage,
-    resizeImage,
     updateSubCategoryValidator,
+    resizeImage,
     updateSubCategory
   )
   .delete(

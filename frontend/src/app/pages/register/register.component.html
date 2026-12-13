@@ -82,9 +82,9 @@
             @if (password.getError('required')) {
               <span>Password is required.</span>
             } @else if (password.getError('minlength')) {
-              <span>Must be at least 3 characters.</span>
+              <span>Must be at least 6 characters.</span>
             } @else if (password.getError('maxlength')) {
-              <span>Cannot exceed 20 characters.</span>
+              <span>Cannot exceed 64 characters.</span>
             }
           </p>
         }

@@ -5,39 +5,37 @@ const prisma = require("../../config/prismaClient");
 
 exports.createProductValidator = [
   check("title")
-    .isLength({ min: 3 })
-    .withMessage("must be at least 3 chars")
     .notEmpty()
-    .withMessage("Product required")
+    .withMessage("Product title is required")
+    .isLength({ min: 3, max: 200 })
+    .withMessage("Product title must be between 3 and 200 characters")
     .custom((val, { req }) => {
-      req.body.slug = slugify(val);
+      req.body.slug = slugify(val, { lower: true });
       return true;
     }),
   check("description")
     .notEmpty()
     .withMessage("Product description is required")
-    .isLength({ max: 2000 })
+    .isLength({ max: 3000 })
     .withMessage("Too long description"),
   check("quantity")
     .notEmpty()
     .withMessage("Product quantity is required")
-    .isNumeric()
-    .withMessage("Product quantity must be a number"),
+    .isInt({ min: 0 })
+    .withMessage("Product quantity must be a non-negative integer"),
   check("sold")
     .optional()
-    .isNumeric()
-    .withMessage("Product quantity must be a number"),
+    .isInt({ min: 0 })
+    .withMessage("Sold count must be a non-negative integer"),
   check("price")
     .notEmpty()
     .withMessage("Product price is required")
-    .isNumeric()
-    .withMessage("Product price must be a number")
-    .isLength({ max: 32 })
-    .withMessage("Too long price"),
+    .isFloat({ gt: 0 })
+    .withMessage("Product price must be greater than 0"),
   check("priceAfterDiscount")
     .optional({ checkFalsy: true })
-    .isNumeric()
-    .withMessage("Product priceAfterDiscount must be a number")
+    .isFloat({ min: 0 })
+    .withMessage("priceAfterDiscount must be a valid non-negative number")
     .toFloat()
     .custom((value, { req }) => {
       if (Number(req.body.price) <= value) {
@@ -45,39 +43,28 @@ exports.createProductValidator = [
       }
       return true;
     }),
-
-  check("colors")
-    .optional()
-    .isArray()
-    .withMessage("availableColors should be array of string"),
-  check("imageCover").notEmpty().withMessage("Product imageCover is required"),
-  check("images")
-    .optional()
-    .isArray()
-    .withMessage("images should be array of string"),
+  check("imageCover").custom((val, { req }) => {
+    const hasUploadedFile = Boolean(req.files?.imageCover && req.files.imageCover.length > 0);
+    if (!val && !hasUploadedFile) {
+      throw new Error("Product imageCover is required");
+    }
+    return true;
+  }),
   check("category")
-    .notEmpty()
-    .withMessage("Product must belong to a category")
-    .custom((categoryId) =>
-      prisma.category.findUnique({ where: { id: categoryId } }).then((category) => {
+    .custom((val, { req }) => {
+      const categoryId = val || req.body.categoryId;
+      if (!categoryId) {
+        return Promise.reject(new Error("Product must belong to a category"));
+      }
+      req.body.category = categoryId;
+      return prisma.category.findUnique({ where: { id: categoryId } }).then((category) => {
         if (!category) {
-          return Promise.reject(
-            new Error(`No category for this id: ${categoryId}`),
-          );
+          return Promise.reject(new Error(`No category for this id: ${categoryId}`));
         }
-      }),
-    ),
-
-  check("brand").optional(),
-  check("ratingsAverage")
-    .optional()
-    .isFloat({ min: 1, max: 5 })
-    .withMessage("Rating must be between 1.0 and 5.0"),
-  check("ratingsQuantity")
-    .optional()
-    .isNumeric()
-    .withMessage("ratingsQuantity must be a number"),
-
+      });
+    }),
+  check("subCategory").optional({ checkFalsy: true }),
+  check("brand").optional({ checkFalsy: true }),
   validatorMiddleware,
 ];
 
@@ -90,10 +77,20 @@ exports.updateProductValidator = [
   check("id").notEmpty().withMessage("Invalid ID format"),
   body("title")
     .optional()
+    .isLength({ min: 3, max: 200 })
+    .withMessage("Product title must be between 3 and 200 characters")
     .custom((val, { req }) => {
-      req.body.slug = slugify(val);
+      req.body.slug = slugify(val, { lower: true });
       return true;
     }),
+  check("quantity")
+    .optional()
+    .isInt({ min: 0 })
+    .withMessage("Quantity must be a non-negative integer"),
+  check("price")
+    .optional()
+    .isFloat({ gt: 0 })
+    .withMessage("Price must be greater than 0"),
   validatorMiddleware,
 ];
 

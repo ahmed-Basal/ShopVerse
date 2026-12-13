@@ -38,13 +38,17 @@ export class ProductsService {
       images: Array.isArray(prod.images) && prod.images.length > 0 ? prod.images : [prod.imageCover || ''],
       brand: brandName,
       brandId: prod.brandId || prod.brandObj?.id || null,
+      brandObj: prod.brandObj || null,
       model: prod.slug || 'standard',
       color: prod.colors && prod.colors.length > 0 ? prod.colors[0] : 'Default',
       colors: Array.isArray(prod.colors) ? prod.colors : [],
       category: categoryName.toLowerCase(),
       categoryName: prod.categoryName || categoryName,
       categoryId: prod.categoryId || prod.categoryObj?.id || null,
+      categoryObj: prod.categoryObj || null,
       subCategory: prod.subCategory || null,
+      subCategoryId: prod.subCategoryId || prod.subCategoryObj?.id || null,
+      subCategoryObj: prod.subCategoryObj || null,
       discount:
         prod.priceAfterDiscount && prod.priceAfterDiscount < prod.price
           ? Math.round(((prod.price - prod.priceAfterDiscount) / prod.price) * 100)
@@ -55,18 +59,9 @@ export class ProductsService {
       isAddedToCart: false,
       ratingsAverage: prod.ratingsAverage ?? 0,
       ratingsQuantity: prod.ratingsQuantity ?? 0,
+      variants: Array.isArray(prod.variants) ? prod.variants : [],
       _id: prod._id || prod.id,
     };
-  }
-
-  allProducts(): Observable<ProductListResponseModel> {
-    return this._httpClient.get<any>(API_ENDPOINTS.PRODUCTS).pipe(
-      map((res) => ({
-        ...res,
-        products: (res.data || []).map((p: any) => this.mapProductToFrontend(p)),
-        data: res.data || [],
-      }))
-    );
   }
 
   getProducts(queryParams: {
@@ -77,8 +72,10 @@ export class ProductsService {
     categoryId?: string;
     brandId?: string;
     subCategoryId?: string;
-    minPrice?: number;
-    maxPrice?: number;
+    minPrice?: number | null;
+    maxPrice?: number | null;
+    minRating?: number | null;
+    inStock?: boolean;
   }): Observable<ProductListResponseModel> {
     let params = new HttpParams();
     if (queryParams.keyword) params = params.set('keyword', queryParams.keyword);
@@ -88,22 +85,12 @@ export class ProductsService {
     if (queryParams.categoryId) params = params.set('categoryId', queryParams.categoryId);
     if (queryParams.brandId) params = params.set('brandId', queryParams.brandId);
     if (queryParams.subCategoryId) params = params.set('subCategoryId', queryParams.subCategoryId);
-    if (queryParams.minPrice) params = params.set('minPrice', queryParams.minPrice.toString());
-    if (queryParams.maxPrice) params = params.set('maxPrice', queryParams.maxPrice.toString());
+    if (queryParams.minPrice != null) params = params.set('minPrice', queryParams.minPrice.toString());
+    if (queryParams.maxPrice != null) params = params.set('maxPrice', queryParams.maxPrice.toString());
+    if (queryParams.minRating != null) params = params.set('minRating', queryParams.minRating.toString());
+    if (queryParams.inStock) params = params.set('inStock', 'true');
 
     return this._httpClient.get<any>(API_ENDPOINTS.PRODUCTS, { params }).pipe(
-      map((res) => ({
-        ...res,
-        products: (res.data || []).map((p: any) => this.mapProductToFrontend(p)),
-        data: res.data || [],
-      }))
-    );
-  }
-
-  searchProducts(keyword: string): Observable<ProductListResponseModel> {
-    return this._httpClient.get<any>(API_ENDPOINTS.PRODUCTS, {
-      params: { keyword }
-    }).pipe(
       map((res) => ({
         ...res,
         products: (res.data || []).map((p: any) => this.mapProductToFrontend(p)),
@@ -124,15 +111,25 @@ export class ProductsService {
     );
   }
 
-  applyProductCoupon(productId: string, couponCode: string): Observable<ProductCouponResponseModel> {
-    return this._httpClient.post<ProductCouponResponseModel>(`${API_ENDPOINTS.PRODUCTS}/${productId}/apply-coupon`, { couponCode });
+  getRelatedProducts(id: string): Observable<{ data: ProductModel[] }> {
+    return this._httpClient.get<any>(`${API_ENDPOINTS.PRODUCTS}/${id}/related`).pipe(
+      map((res) => ({
+        data: (res.data || []).map((p: any) => this.mapProductToFrontend(p)),
+      }))
+    );
   }
 
-  // Admin CRUD methods
-  getAllProductsAdmin(page: number = 1, limit: number = 10): Observable<ProductListResponseModel> {
-    return this._httpClient.get<any>(
-      `${API_ENDPOINTS.ADMIN_PRODUCTS}?page=${page}&limit=${limit}`
-    ).pipe(
+  applyProductCoupon(productId: string, couponCode: string): Observable<ProductCouponResponseModel> {
+    return this._httpClient.post<ProductCouponResponseModel>(
+      `${API_ENDPOINTS.PRODUCTS}/${productId}/apply-coupon`,
+      { couponCode }
+    );
+  }
+
+  getAllProductsAdmin(page: number = 1, limit: number = 25, keyword?: string): Observable<ProductListResponseModel> {
+    let params = new HttpParams().set('page', String(page)).set('limit', String(limit));
+    if (keyword) params = params.set('keyword', keyword);
+    return this._httpClient.get<any>(API_ENDPOINTS.ADMIN_PRODUCTS, { params }).pipe(
       map((res) => ({
         ...res,
         products: (res.data || []).map((p: any) => this.mapProductToFrontend(p)),
@@ -154,9 +151,5 @@ export class ProductsService {
 
   deleteProduct(id: string): Observable<void> {
     return this._httpClient.delete<void>(`${API_ENDPOINTS.ADMIN_PRODUCTS}/${id}`);
-  }
-
-  getAllBrands(): Observable<any> {
-    return this._httpClient.get<any>(API_ENDPOINTS.BRANDS);
   }
 }

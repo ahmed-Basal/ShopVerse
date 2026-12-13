@@ -12,9 +12,9 @@ const cartRoute = require("./cartRoute");
 const orderRoute = require("./orderRoute");
 const apiKeyRoute = require("./apiKeyRoute");
 const notificationRoute = require("./notificationRoute");
-
 const dashboardRoute = require("./dashboardRoute");
 const uploadRoute = require("./uploadRoute");
+const auditLogRoute = require("./auditLogRoute");
 
 const mountRoutes = (app) => {
   app.use("/api/v1/categories", categoryRoute);
@@ -32,8 +32,8 @@ const mountRoutes = (app) => {
   app.use("/api/v1/apikeys", apiKeyRoute);
   app.use("/api/v1/notifications", notificationRoute);
   app.use("/api/v1/upload", uploadRoute);
-
   app.use("/api/v1/dashboard", dashboardRoute);
+  app.use("/api/v1/audit-logs", auditLogRoute);
 };
 
 module.exports = mountRoutes;

@@ -1,15 +1,12 @@
-const { PrismaClient } = require("@prisma/client");
-
-const prisma = new PrismaClient({
-  log: process.env.NODE_ENV === "development" ? ["query", "error", "warn"] : ["error"],
-});
+const prisma = require("./prismaClient");
+const logger = require("../utils/logger");
 
 const dbConnection = async () => {
   try {
     await prisma.$connect();
-    console.log("PostgreSQL Database Connected successfully via Prisma");
+    logger.info("PostgreSQL Database Connected successfully via Prisma");
   } catch (err) {
-    console.error("Database connection error:", err.message);
+    logger.error({ err }, "Database connection error");
     process.exit(1);
   }
 };

@@ -1,6 +1,5 @@
 import { NgModule } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
-import { NgxSpinnerModule } from 'ngx-spinner';
 import { AutoFocusModule } from 'primeng/autofocus';
 import { ButtonModule } from 'primeng/button';
 import { InputGroupModule } from 'primeng/inputgroup';
@@ -18,7 +17,6 @@ import { PasswordModule } from 'primeng/password';
     InputTextModule,
     ButtonModule,
     MessagesModule,
-    NgxSpinnerModule,
     AutoFocusModule,
     PasswordModule,
   ],
@@ -29,7 +27,6 @@ import { PasswordModule } from 'primeng/password';
     InputTextModule,
     ButtonModule,
     MessagesModule,
-    NgxSpinnerModule,
     AutoFocusModule,
     PasswordModule,
   ],

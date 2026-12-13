@@ -4,11 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { BrandModel } from '../../core/models/brand/brand.model';
 import { BrandService } from '../../core/service/brand.service';
+import { ImageUrlPipe } from '../../core/pipes/image-url.pipe';
 
 @Component({
   selector: 'app-brands',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, ImageUrlPipe],
   templateUrl: './brands.component.html',
   styleUrls: [],
 })

@@ -5,6 +5,7 @@ const {
   updateUserValidator,
   deleteUserValidator,
   changeUserPasswordValidator,
+  changeLoggedUserPasswordValidator,
   updateLoggedUserValidator,
 } = require("../utils/validators/userValidator");
 
@@ -30,24 +31,38 @@ const router = express.Router();
 router.use(authService.protectOrApiKey);
 
 router.get("/getMe", getLoggedUserData, getUser);
-router.put("/changeMyPassword", updateLoggedUserPassword);
-router.put("/updateMe", updateLoggedUserValidator, updateLoggedUserData);
+router.put(
+  "/changeMyPassword",
+  changeLoggedUserPasswordValidator,
+  updateLoggedUserPassword
+);
+router.put(
+  "/updateMe",
+  uploadUserImage,
+  updateLoggedUserValidator,
+  resizeImage,
+  updateLoggedUserData
+);
 router.delete("/deleteMe", deleteLoggedUserData);
 
+// Admin only
 router.use(authService.allowedTo("admin"));
+
 router.put(
   "/changePassword/:id",
   changeUserPasswordValidator,
-  changeUserPassword,
+  changeUserPassword
 );
+
 router
   .route("/")
   .get(getUsers)
-  .post(uploadUserImage, resizeImage, createUserValidator, createUser);
+  .post(uploadUserImage, createUserValidator, resizeImage, createUser);
+
 router
   .route("/:id")
   .get(getUserValidator, getUser)
-  .put(uploadUserImage, resizeImage, updateUserValidator, updateUser)
+  .put(uploadUserImage, updateUserValidator, resizeImage, updateUser)
   .delete(deleteUserValidator, deleteUser);
 
 module.exports = router;

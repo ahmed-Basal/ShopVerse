@@ -1,3 +1,15 @@
+export interface ProductVariantModel {
+  id: string;
+  productId?: string;
+  sku: string;
+  color?: string | null;
+  size?: string | null;
+  storage?: string | null;
+  price?: number | null;
+  quantity: number;
+  image?: string | null;
+}
+
 export interface ProductModel {
   id: string;
   title: string;
@@ -27,5 +39,6 @@ export interface ProductModel {
   sold?: number;
   ratingsAverage?: number;
   ratingsQuantity?: number;
+  variants?: ProductVariantModel[];
   _id?: string;
 }

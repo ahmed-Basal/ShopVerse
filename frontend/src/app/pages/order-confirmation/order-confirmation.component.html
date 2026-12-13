@@ -3,7 +3,7 @@
     <div class="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-4">
       <div>
         <h1 class="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">My Orders</h1>
-        <p class="text-sm text-ink-secondary mt-1">Track payment, delivery status, and order items.</p>
+        <p class="text-sm text-ink-secondary mt-1">Track order progress, shipment tracking, and receipts.</p>
       </div>
       <div class="flex items-center gap-2">
         <a routerLink="/products" class="px-4 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold transition-colors">
@@ -17,13 +17,13 @@
 
     @if (isStripeReturn) {
       <div class="p-4 rounded-2xl border flex items-center gap-3"
-           [ngClass]="paymentConfirmed ? 'bg-brand-muted border-brand' : 'bg-amber-50 border-amber-200'">
-        <i class="pi text-xl" [class.pi-check-circle]="paymentConfirmed" [class.text-brand]="paymentConfirmed" [class.pi-clock]="!paymentConfirmed" [class.text-amber-700]="!paymentConfirmed"></i>
+           [ngClass]="paymentConfirmed ? 'bg-brand-muted border-brand' : 'bg-amber-500/10 border-amber-500/30'">
+        <i class="pi text-xl" [class.pi-check-circle]="paymentConfirmed" [class.text-brand]="paymentConfirmed" [class.pi-clock]="!paymentConfirmed" [class.text-amber-600]="!paymentConfirmed"></i>
         <div class="text-sm text-ink">
           @if (paymentConfirmed) {
-            <strong>Payment Confirmed!</strong> Order #{{ latestOrder?.id || latestOrder?._id }} has been verified.
+            <strong>Payment Confirmed!</strong> Order {{ ($any(latestOrder))?.orderNumber || latestOrder?.id }} has been verified.
           } @else {
-            <strong>Payment Pending Confirmation.</strong> Your order will update automatically once Stripe confirms.
+            <strong>Payment Pending Confirmation.</strong> Waiting for Stripe webhook verification...
           }
         </div>
       </div>
@@ -46,12 +46,14 @@
         </a>
       </div>
     } @else {
-      <div class="space-y-4">
+      <div class="space-y-5">
         @for (order of orders; track (order.id || order._id)) {
           <div class="p-5 rounded-2xl bg-surface border border-line shadow-card space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
               <div class="min-w-0">
-                <span class="text-xs font-mono text-ink-muted break-all">Order #{{ order.id || order._id }}</span>
+                <a [routerLink]="['/orders', order.id || order._id]" class="text-sm font-bold font-mono text-brand hover:underline">
+                  {{ ($any(order)).orderNumber || ('Order #' + (order.id || order._id)) }}
+                </a>
                 <div class="text-xs text-ink-secondary mt-0.5">{{ order.createdAt | date:'medium' }}</div>
               </div>
               <div class="flex flex-wrap items-center gap-2">
@@ -59,42 +61,66 @@
                   {{ order.paymentMethodType }}
                 </span>
                 <span class="px-2.5 py-1 rounded-full text-xs font-semibold"
-                      [class.bg-brand-muted]="order.isPaid"
-                      [class.text-brand-ink]="order.isPaid"
-                      [class.bg-amber-50]="!order.isPaid"
-                      [class.text-amber-800]="!order.isPaid">
-                  {{ order.isPaid ? 'Paid' : 'Pending Payment' }}
+                      [ngClass]="order.isPaid ? 'bg-brand-muted text-brand' : 'bg-amber-500/15 text-amber-700'">
+                  {{ order.isPaid ? 'Paid' : 'Unpaid' }}
                 </span>
-                <span class="px-2.5 py-1 rounded-full text-xs font-semibold"
-                      [class.bg-brand-muted]="order.isDelivered"
-                      [class.text-brand-ink]="order.isDelivered"
-                      [class.bg-elevated]="!order.isDelivered"
-                      [class.text-ink-secondary]="!order.isDelivered">
-                  {{ order.isDelivered ? 'Delivered' : 'Processing' }}
+                <span class="px-2.5 py-1 rounded-full text-xs font-bold uppercase"
+                      [ngClass]="($any(order)).status === 'cancelled' || ($any(order)).status === 'refunded' ? 'bg-rose-500/15 text-rose-700' : 'bg-brand-muted text-brand'">
+                  {{ ($any(order)).status || (order.isDelivered ? 'delivered' : 'pending') }}
                 </span>
               </div>
             </div>
 
-            @if ((order.orderItems || order.cartItems)?.length) {
-              <div class="divide-y divide-line">
-                @for (item of (order.orderItems || order.cartItems); track (item.id || item._id)) {
-                  <div class="py-2.5 flex items-center justify-between gap-3 text-sm">
-                    <div class="flex items-center gap-3 min-w-0">
-                      <span class="font-medium text-ink truncate">{{ item.product?.title || 'Product' }}</span>
-                      <span class="text-xs text-ink-muted shrink-0">x{{ item.quantity }}</span>
-                    </div>
-                    <span class="font-semibold text-ink tabular-nums">${{ item.price * item.quantity }}</span>
+            <!-- Visual Progress Timeline (for non-cancelled/refunded orders) -->
+            @if (stepIndex(order) >= 0) {
+              <div class="grid grid-cols-5 gap-1 pt-1">
+                @for (step of steps; track step; let idx = $index) {
+                  <div class="flex flex-col items-center">
+                    <div class="w-full h-1.5 rounded-full transition-colors"
+                         [ngClass]="idx <= stepIndex(order) ? 'bg-brand' : 'bg-subtle'"></div>
+                    <span class="text-[10px] mt-1 capitalize font-semibold"
+                          [ngClass]="idx <= stepIndex(order) ? 'text-brand' : 'text-ink-muted'">{{ step }}</span>
                   </div>
                 }
               </div>
             }
 
-            <div class="pt-2 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm">
-              <span class="text-ink-secondary">
-                {{ order.shippingCity ? ('Ship to: ' + order.shippingCity + (order.shippingDetails ? ', ' + order.shippingDetails : '')) : 'Standard Shipping' }}
-              </span>
+            @if (($any(order)).trackingNumber) {
+              <div class="px-3 py-2 rounded-xl bg-elevated border border-line text-xs text-ink flex items-center gap-2">
+                <i class="pi pi-truck text-brand"></i>
+                <span>Tracking: <strong>{{ ($any(order)).carrier || 'Carrier' }}</strong> · <code class="font-mono">{{ ($any(order)).trackingNumber }}</code></span>
+              </div>
+            }
+
+            @if ((order.orderItems || order.cartItems)?.length) {
+              <div class="divide-y divide-line">
+                @for (item of (order.orderItems || order.cartItems); track (item.id || item._id)) {
+                  <div class="py-2 flex items-center justify-between gap-3 text-sm">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="font-medium text-ink truncate">{{ item.product?.title || ($any(item)).productTitle || 'Product' }}</span>
+                      <span class="text-xs text-ink-muted shrink-0">×{{ item.quantity }}</span>
+                    </div>
+                    <span class="font-semibold text-ink tabular-nums">{{ (item.price * item.quantity) | appCurrency }}</span>
+                  </div>
+                }
+              </div>
+            }
+
+            <div class="pt-3 border-t border-line flex flex-wrap items-center justify-between gap-3 text-sm">
+              <div class="flex flex-wrap items-center gap-2">
+                <a [routerLink]="['/orders', order.id || order._id]"
+                   class="px-3.5 py-1.5 rounded-lg bg-elevated border border-line-strong text-ink hover:bg-subtle text-xs font-semibold">
+                  View Details / Print Receipt
+                </a>
+                @if (canCancel(order)) {
+                  <button type="button" (click)="cancelOrder(order)"
+                          class="px-3.5 py-1.5 rounded-lg bg-rose-500/10 text-rose-700 hover:bg-rose-700 hover:text-white text-xs font-semibold cursor-pointer transition-colors">
+                    Cancel Order
+                  </button>
+                }
+              </div>
               <span class="text-base font-extrabold text-ink tabular-nums">
-                Total: ${{ order.totalOrderPrice }}
+                Total: {{ order.totalOrderPrice | appCurrency }}
               </span>
             </div>
           </div>

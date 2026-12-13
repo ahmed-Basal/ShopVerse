@@ -1,29 +1,37 @@
 const asyncHandler = require("express-async-handler");
 const { v4: uuidv4 } = require("uuid");
 const sharp = require("sharp");
+const slugify = require("slugify");
 
 const { uploadMixOfImages } = require("../middlewares/uploadImageMiddleware");
-const factory = require("./handlersFactory");
 const ApiError = require("../utils/apiError");
 const prisma = require("../config/prismaClient");
+const { saveImage, deleteImage, buildImageUrl } = require("../utils/storage");
+const { parsePagination, buildPaginationResult } = require("../utils/pagination");
+const { validateAndCalculateCoupon } = require("./couponService");
+const { logAudit } = require("./auditLogService");
 
 exports.uploadProductImages = uploadMixOfImages([
   { name: "imageCover", maxCount: 1 },
   { name: "images", maxCount: 5 },
 ]);
 
-exports.resizeProductImages = asyncHandler(async (req, res, next) => {
-  // Normalize categoryId -> category so validator accepts either
+// Normalize body fields BEFORE validation (no disk I/O yet)
+exports.normalizeProductBody = (req, res, next) => {
   if (!req.body.category && req.body.categoryId) {
     req.body.category = req.body.categoryId;
   }
-
-  // Fix: convert single color value (from FormData) into an array
-  if (req.body.colors && !Array.isArray(req.body.colors)) {
+  if (req.body.colors && typeof req.body.colors === "string") {
+    try {
+      const parsed = JSON.parse(req.body.colors);
+      req.body.colors = Array.isArray(parsed) ? parsed : req.body.colors.split(",").map((s) => s.trim()).filter(Boolean);
+    } catch {
+      req.body.colors = req.body.colors.split(",").map((s) => s.trim()).filter(Boolean);
+    }
+  } else if (req.body.colors && !Array.isArray(req.body.colors)) {
     req.body.colors = [req.body.colors];
   }
 
-  // Support link URLs in images field
   if (req.body.images) {
     if (typeof req.body.images === "string") {
       try {
@@ -37,28 +45,41 @@ exports.resizeProductImages = asyncHandler(async (req, res, next) => {
     }
   }
 
+  if (req.body.variants && typeof req.body.variants === "string") {
+    try {
+      req.body.variants = JSON.parse(req.body.variants);
+    } catch {
+      req.body.variants = [];
+    }
+  }
+
+  next();
+};
+
+// Runs AFTER validation passes so invalid requests never write orphaned files
+exports.resizeProductImages = asyncHandler(async (req, res, next) => {
   if (!req.files) return next();
 
   if (req.files.imageCover && req.files.imageCover.length > 0) {
-    const imageCoverFileName = `product-${uuidv4()}-${Date.now()}-cover.jpeg`;
-    await sharp(req.files.imageCover[0].buffer)
-      .resize(2000, 1333)
+    const filename = `product-${uuidv4()}-${Date.now()}-cover.jpeg`;
+    const buffer = await sharp(req.files.imageCover[0].buffer)
+      .resize(1600, 1200, { fit: "inside", withoutEnlargement: true })
       .toFormat("jpeg")
-      .jpeg({ quality: 95 })
-      .toFile(`uploads/products/${imageCoverFileName}`);
-    req.body.imageCover = imageCoverFileName;
+      .jpeg({ quality: 90 })
+      .toBuffer();
+    req.body.imageCover = await saveImage(buffer, "products", filename);
   }
 
   if (req.files.images && req.files.images.length > 0) {
     const uploadedImages = await Promise.all(
       req.files.images.map(async (img, index) => {
-        const imageName = `product-${uuidv4()}-${Date.now()}-${index + 1}.jpeg`;
-        await sharp(img.buffer)
-          .resize(2000, 1333)
+        const filename = `product-${uuidv4()}-${Date.now()}-${index + 1}.jpeg`;
+        const buffer = await sharp(img.buffer)
+          .resize(1600, 1200, { fit: "inside", withoutEnlargement: true })
           .toFormat("jpeg")
-          .jpeg({ quality: 95 })
-          .toFile(`uploads/products/${imageName}`);
-        return imageName;
+          .jpeg({ quality: 90 })
+          .toBuffer();
+        return saveImage(buffer, "products", filename);
       })
     );
     req.body.images = (req.body.images || []).concat(uploadedImages);
@@ -67,15 +88,6 @@ exports.resizeProductImages = asyncHandler(async (req, res, next) => {
   next();
 });
 
-// Helper to build full image URL
-const buildImageUrl = (filename) => {
-  if (!filename) return "";
-  if (filename.startsWith("http") || filename.startsWith("data:")) return filename;
-  const baseUrl = process.env.BASE_URL || "http://localhost:8000";
-  return `${baseUrl}/products/${filename}`;
-};
-
-// Helper to map DB product to frontend format
 const getEntityName = (entity, defaultVal = "") => {
   if (!entity) return defaultVal;
   if (typeof entity === "object" && entity.name) return entity.name;
@@ -88,8 +100,8 @@ const mapProductToFrontend = (prod) => {
   const subCategoryName = getEntityName(prod.subCategory, null);
   const brandName = getEntityName(prod.brand, "Generic");
 
-  const imageCover = buildImageUrl(prod.imageCover);
-  const images = (prod.images || []).map(buildImageUrl);
+  const imageCover = buildImageUrl(prod.imageCover, "products") || "";
+  const images = (prod.images || []).map((img) => buildImageUrl(img, "products")).filter(Boolean);
 
   return {
     id: prod.id,
@@ -124,22 +136,20 @@ const mapProductToFrontend = (prod) => {
     isAddedToCart: false,
     ratingsAverage: prod.ratingsAverage ?? 0,
     ratingsQuantity: prod.ratingsQuantity || 0,
+    variants: (prod.variants || []).map((v) => ({
+      ...v,
+      image: v.image ? buildImageUrl(v.image, "products") : null,
+    })),
     reviews: (prod.reviews || []).map((r) => ({ ...r, _id: r.id })),
   };
 };
 
 exports.getProducts = asyncHandler(async (req, res) => {
-  if (req.query.pageNumber) req.query.page = req.query.pageNumber;
-  if (req.query.pageSize) req.query.limit = req.query.pageSize;
-
-  const page = parseInt(req.query.page) || 1;
-  const limit = parseInt(req.query.limit) || 50;
-  const skip = (page - 1) * limit;
+  const { page, limit, skip } = parsePagination(req.query, 50, 100);
 
   let where = {};
   if (req.filterObj) where = { ...req.filterObj };
 
-  // Support filtering by categoryName
   const { categoryName, keyword } = req.query;
   if (categoryName) {
     const cat = await prisma.category.findFirst({
@@ -148,38 +158,42 @@ exports.getProducts = asyncHandler(async (req, res) => {
     if (cat) {
       where.categoryId = cat.id;
     } else {
-      return res.status(200).json({ status: "success", products: [], data: [] });
+      return res.status(200).json({
+        status: "success",
+        results: 0,
+        paginationResult: buildPaginationResult(0, page, limit),
+        products: [],
+        data: [],
+      });
     }
   }
 
-  // Keyword search
-  if (keyword) {
+  if (keyword && keyword.trim()) {
+    const kw = keyword.trim();
     where.OR = [
-      { title: { contains: keyword, mode: "insensitive" } },
-      { description: { contains: keyword, mode: "insensitive" } },
+      { title: { contains: kw, mode: "insensitive" } },
+      { description: { contains: kw, mode: "insensitive" } },
     ];
   }
 
-  // Dynamic sort parameter
   const sortMap = {
-    'price': { price: 'asc' },
-    '-price': { price: 'desc' },
-    'rating': { ratingsAverage: 'desc' },
-    '-rating': { ratingsAverage: 'desc' },
-    'ratingsAverage': { ratingsAverage: 'asc' },
-    '-ratingsAverage': { ratingsAverage: 'desc' },
-    'newest': { createdAt: 'desc' },
-    '-createdAt': { createdAt: 'desc' },
-    'createdAt': { createdAt: 'asc' },
-    'oldest': { createdAt: 'asc' },
-    'popular': { sold: 'desc' },
-    'name': { title: 'asc' },
-    'title': { title: 'asc' },
-    '-title': { title: 'desc' },
+    price: { price: "asc" },
+    "-price": { price: "desc" },
+    rating: { ratingsAverage: "desc" },
+    "-rating": { ratingsAverage: "desc" },
+    ratingsAverage: { ratingsAverage: "asc" },
+    "-ratingsAverage": { ratingsAverage: "desc" },
+    newest: { createdAt: "desc" },
+    "-createdAt": { createdAt: "desc" },
+    createdAt: { createdAt: "asc" },
+    oldest: { createdAt: "asc" },
+    popular: { sold: "desc" },
+    name: { title: "asc" },
+    title: { title: "asc" },
+    "-title": { title: "desc" },
   };
-  const orderBy = (req.query.sort && sortMap[req.query.sort]) ? sortMap[req.query.sort] : { createdAt: 'desc' };
+  const orderBy = req.query.sort && sortMap[req.query.sort] ? sortMap[req.query.sort] : { createdAt: "desc" };
 
-  // Filter by categoryId, brandId, subCategoryId, minPrice, maxPrice
   if (req.query.categoryId) where.categoryId = req.query.categoryId;
   if (req.query.brandId) where.brandId = req.query.brandId;
   if (req.query.subCategoryId) where.subCategoryId = req.query.subCategoryId;
@@ -190,13 +204,26 @@ exports.getProducts = asyncHandler(async (req, res) => {
     if (sub) {
       where.subCategoryId = sub.id;
     } else {
-      return res.status(200).json({ status: "success", products: [], data: [] });
+      return res.status(200).json({
+        status: "success",
+        results: 0,
+        paginationResult: buildPaginationResult(0, page, limit),
+        products: [],
+        data: [],
+      });
     }
   }
+
   if (req.query.minPrice || req.query.maxPrice) {
     where.price = {};
     if (req.query.minPrice) where.price.gte = parseFloat(req.query.minPrice);
     if (req.query.maxPrice) where.price.lte = parseFloat(req.query.maxPrice);
+  }
+  if (req.query.minRating) {
+    where.ratingsAverage = { gte: parseFloat(req.query.minRating) };
+  }
+  if (req.query.inStock === "true") {
+    where.quantity = { gt: 0 };
   }
 
   const [total, products] = await Promise.all([
@@ -210,27 +237,17 @@ exports.getProducts = asyncHandler(async (req, res) => {
         category: { select: { id: true, name: true, slug: true } },
         subCategory: { select: { id: true, name: true, slug: true } },
         brand: { select: { id: true, name: true, slug: true } },
+        variants: true,
       },
     }),
   ]);
 
-  const paginationResult = {
-    currentPage: page,
-    limit,
-    numberOfPages: Math.ceil(total / limit),
-    totalCount: total,
-    totalPages: Math.ceil(total / limit),
-  };
-  if (page * limit < total) paginationResult.next = page + 1;
-  if (skip > 0) paginationResult.prev = page - 1;
-
   const mappedProducts = products.map(mapProductToFrontend);
-
   res.status(200).json({
     status: "success",
     message: "Products fetched successfully",
     results: mappedProducts.length,
-    paginationResult,
+    paginationResult: buildPaginationResult(total, page, limit),
     products: mappedProducts,
     data: mappedProducts,
   });
@@ -244,7 +261,9 @@ exports.getProduct = asyncHandler(async (req, res, next) => {
       category: { select: { id: true, name: true, slug: true } },
       subCategory: { select: { id: true, name: true, slug: true } },
       brand: { select: { id: true, name: true, slug: true } },
+      variants: { orderBy: { createdAt: "asc" } },
       reviews: {
+        orderBy: { createdAt: "desc" },
         include: { user: { select: { id: true, name: true } } },
       },
     },
@@ -255,17 +274,55 @@ exports.getProduct = asyncHandler(async (req, res, next) => {
   }
 
   const mapped = mapProductToFrontend(product);
-  res.status(200).json({
-    status: "success",
-    product: mapped,
-    data: mapped,
+  res.status(200).json({ status: "success", product: mapped, data: mapped });
+});
+
+exports.getRelatedProducts = asyncHandler(async (req, res, next) => {
+  const product = await prisma.product.findUnique({
+    where: { id: req.params.id },
+    select: { id: true, categoryId: true, subCategoryId: true },
   });
+  if (!product) return next(new ApiError(`No product found for ID ${req.params.id}`, 404));
+
+  const related = await prisma.product.findMany({
+    where: {
+      id: { not: product.id },
+      OR: [
+        ...(product.subCategoryId ? [{ subCategoryId: product.subCategoryId }] : []),
+        ...(product.categoryId ? [{ categoryId: product.categoryId }] : []),
+      ],
+    },
+    take: 4,
+    orderBy: [{ ratingsAverage: "desc" }, { sold: "desc" }],
+    include: {
+      category: { select: { id: true, name: true, slug: true } },
+      subCategory: { select: { id: true, name: true, slug: true } },
+      brand: { select: { id: true, name: true, slug: true } },
+      variants: true,
+    },
+  });
+
+  const mapped = related.map(mapProductToFrontend);
+  res.status(200).json({ status: "success", results: mapped.length, data: mapped });
 });
 
 exports.createProduct = asyncHandler(async (req, res) => {
+  const variantsInput = Array.isArray(req.body.variants)
+    ? req.body.variants
+        .filter((v) => v && v.sku)
+        .map((v) => ({
+          sku: String(v.sku).trim(),
+          color: v.color || null,
+          size: v.size || null,
+          storage: v.storage || null,
+          price: v.price !== undefined && v.price !== "" && v.price !== null ? parseFloat(v.price) : null,
+          quantity: parseInt(v.quantity, 10) || 0,
+        }))
+    : [];
+
   const data = {
-    title: req.body.title,
-    slug: req.body.slug || req.body.title?.toLowerCase().replace(/\s+/g, "-"),
+    title: req.body.title.trim(),
+    slug: req.body.slug || slugify(req.body.title, { lower: true }),
     description: req.body.description,
     quantity: parseInt(req.body.quantity, 10),
     price: parseFloat(req.body.price),
@@ -279,6 +336,7 @@ exports.createProduct = asyncHandler(async (req, res) => {
     categoryId: req.body.category || req.body.categoryId || null,
     subCategoryId: req.body.subCategory || req.body.subCategoryId || null,
     brandId: req.body.brand || req.body.brandId || null,
+    variants: variantsInput.length > 0 ? { create: variantsInput } : undefined,
   };
 
   const product = await prisma.product.create({
@@ -287,18 +345,33 @@ exports.createProduct = asyncHandler(async (req, res) => {
       category: { select: { id: true, name: true, slug: true } },
       subCategory: { select: { id: true, name: true, slug: true } },
       brand: { select: { id: true, name: true, slug: true } },
+      variants: true,
     },
   });
+
+  await logAudit({
+    actor: req.user,
+    action: "PRODUCT_CREATE",
+    entityType: "Product",
+    entityId: product.id,
+    metadata: { title: product.title },
+  });
+
   res.status(201).json({ data: mapProductToFrontend(product) });
 });
 
 exports.updateProduct = asyncHandler(async (req, res, next) => {
   const { id } = req.params;
+  const existing = await prisma.product.findUnique({ where: { id } });
+  if (!existing) return next(new ApiError(`No product found for id ${id}`, 404));
+
   const updateData = {};
-  if (req.body.title !== undefined) updateData.title = req.body.title;
-  if (req.body.slug !== undefined) updateData.slug = req.body.slug;
+  if (req.body.title !== undefined) {
+    updateData.title = req.body.title.trim();
+    updateData.slug = req.body.slug || slugify(updateData.title, { lower: true });
+  }
   if (req.body.description !== undefined) updateData.description = req.body.description;
-  if (req.body.quantity !== undefined) updateData.quantity = parseInt(req.body.quantity);
+  if (req.body.quantity !== undefined) updateData.quantity = parseInt(req.body.quantity, 10);
   if (req.body.price !== undefined) updateData.price = parseFloat(req.body.price);
   if (req.body.priceAfterDiscount !== undefined) {
     updateData.priceAfterDiscount =
@@ -316,68 +389,98 @@ exports.updateProduct = asyncHandler(async (req, res, next) => {
   if (req.body.brand !== undefined) updateData.brandId = req.body.brand || null;
   if (req.body.brandId !== undefined) updateData.brandId = req.body.brandId || null;
 
-  try {
-    const product = await prisma.product.update({
+  const product = await prisma.$transaction(async (tx) => {
+    if (Array.isArray(req.body.variants)) {
+      await tx.productVariant.deleteMany({ where: { productId: id } });
+      const cleaned = req.body.variants
+        .filter((v) => v && v.sku)
+        .map((v) => ({
+          productId: id,
+          sku: String(v.sku).trim(),
+          color: v.color || null,
+          size: v.size || null,
+          storage: v.storage || null,
+          price: v.price !== undefined && v.price !== "" && v.price !== null ? parseFloat(v.price) : null,
+          quantity: parseInt(v.quantity, 10) || 0,
+        }));
+      if (cleaned.length > 0) {
+        await tx.productVariant.createMany({ data: cleaned });
+      }
+    }
+
+    return tx.product.update({
       where: { id },
       data: updateData,
       include: {
         category: { select: { id: true, name: true, slug: true } },
         subCategory: { select: { id: true, name: true, slug: true } },
         brand: { select: { id: true, name: true, slug: true } },
+        variants: true,
       },
     });
-    res.status(200).json({ data: mapProductToFrontend(product) });
-  } catch (err) {
-    if (err.code === "P2025") {
-      return next(new ApiError(`No product found for id ${id}`, 404));
-    }
-    throw err;
+  });
+
+  if (req.body.imageCover && existing.imageCover && existing.imageCover !== req.body.imageCover) {
+    await deleteImage("products", existing.imageCover);
   }
+
+  await logAudit({
+    actor: req.user,
+    action: "PRODUCT_UPDATE",
+    entityType: "Product",
+    entityId: product.id,
+    metadata: { title: product.title },
+  });
+
+  res.status(200).json({ data: mapProductToFrontend(product) });
 });
 
 exports.deleteProduct = asyncHandler(async (req, res, next) => {
   const { id } = req.params;
-  try {
-    await prisma.product.delete({ where: { id } });
-    res.status(204).send();
-  } catch (err) {
-    if (err.code === "P2025") {
-      return next(new ApiError(`No product found for id ${id}`, 404));
-    }
-    throw err;
+  const existing = await prisma.product.findUnique({ where: { id } });
+  if (!existing) return next(new ApiError(`No product found for id ${id}`, 404));
+
+  await prisma.product.delete({ where: { id } });
+  await deleteImage("products", existing.imageCover);
+  for (const img of existing.images || []) {
+    await deleteImage("products", img);
   }
+
+  await logAudit({
+    actor: req.user,
+    action: "PRODUCT_DELETE",
+    entityType: "Product",
+    entityId: existing.id,
+    metadata: { title: existing.title },
+  });
+
+  res.status(204).send();
 });
 
 exports.applyProductCoupon = asyncHandler(async (req, res, next) => {
   const { id } = req.params;
   const { couponCode } = req.body;
 
-  if (!couponCode) {
-    return res.status(400).json({ status: "fail", message: "Please provide a coupon code" });
-  }
-
-  const coupon = await prisma.coupon.findFirst({
-    where: {
-      name: { equals: couponCode.trim(), mode: "insensitive" },
-      expire: { gt: new Date() },
-    },
-  });
-
-  if (!coupon) {
-    return res.status(400).json({ status: "fail", message: "Coupon is invalid or expired" });
-  }
-
   const product = await prisma.product.findUnique({ where: { id } });
-  if (!product) {
-    return res.status(404).json({ status: "fail", message: "Product not found" });
-  }
+  if (!product) return next(new ApiError("Product not found", 404));
 
-  const discountedPrice = (product.price - (product.price * coupon.discount) / 100).toFixed(2);
+  const basePrice =
+    product.priceAfterDiscount && product.priceAfterDiscount < product.price
+      ? product.priceAfterDiscount
+      : product.price;
+
+  const { coupon, totalAfterDiscount, discountAmount } = await validateAndCalculateCoupon(
+    couponCode,
+    basePrice,
+    req.user?.id
+  );
 
   res.status(200).json({
     status: "success",
-    originalPrice: product.price,
-    discountedPrice: parseFloat(discountedPrice),
+    originalPrice: basePrice,
+    discountedPrice: totalAfterDiscount,
+    discountAmount,
     discount: coupon.discount,
+    discountType: coupon.discountType,
   });
 });

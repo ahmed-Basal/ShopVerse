@@ -8,17 +8,53 @@
     </div>
 
     <form [formGroup]="form" (ngSubmit)="submit()" class="modal-form">
-      <div class="form-group">
-        <label for="city">City</label>
-        <input id="city" type="text" formControlName="city" placeholder="e.g. Cairo, Giza, Alexandria" />
-        @if (form.get('city')?.touched && form.get('city')?.invalid) {
-          <span class="error-text">City is required.</span>
-        }
+      @if (savedAddresses.length > 0) {
+        <div class="form-group">
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="!mb-0">Saved Addresses</label>
+            <button type="button" (click)="useNewAddress()" class="text-xs font-semibold text-brand hover:underline cursor-pointer">
+              + Use Different Address
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            @for (addr of savedAddresses; track (addr.id || addr._id)) {
+              <button
+                type="button"
+                (click)="selectSavedAddress(addr)"
+                class="text-left p-2.5 rounded-xl border transition-all cursor-pointer"
+                [ngClass]="selectedAddressId === (addr.id || addr._id) ? 'border-brand bg-brand-muted' : 'border-line bg-elevated hover:border-line-strong'"
+              >
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-ink">{{ addr.alias || 'Saved' }}</span>
+                  @if (addr.isDefault) {
+                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-brand text-white">Default</span>
+                  }
+                </div>
+                <p class="text-[11px] text-ink-secondary truncate mt-0.5">{{ addr.details }}</p>
+                <p class="text-[11px] text-ink-muted">{{ addr.city }}{{ addr.postalCode ? ' · ' + addr.postalCode : '' }}</p>
+              </button>
+            }
+          </div>
+        </div>
+      }
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="form-group">
+          <label for="city">City</label>
+          <input id="city" type="text" formControlName="city" placeholder="e.g. Cairo, New York" />
+          @if (form.get('city')?.touched && form.get('city')?.invalid) {
+            <span class="error-text">City is required.</span>
+          }
+        </div>
+        <div class="form-group">
+          <label for="postalCode">Postal Code (Optional)</label>
+          <input id="postalCode" type="text" formControlName="postalCode" placeholder="e.g. 11211" />
+        </div>
       </div>
 
       <div class="form-group">
         <label for="details">Full Address Details</label>
-        <textarea id="details" formControlName="details" placeholder="e.g. Street name, Building No, Apartment No" rows="2"></textarea>
+        <textarea id="details" formControlName="details" placeholder="Street name, Building No, Apartment No" rows="2"></textarea>
         @if (form.get('details')?.touched && form.get('details')?.invalid) {
           <span class="error-text">Address details are required.</span>
         }
@@ -26,9 +62,9 @@
 
       <div class="form-group">
         <label for="phone">Phone Number</label>
-        <input id="phone" type="text" formControlName="phone" placeholder="e.g. 01xxxxxxxxx" />
+        <input id="phone" type="text" formControlName="phone" placeholder="e.g. 01012345678 or +1..." />
         @if (form.get('phone')?.touched && form.get('phone')?.invalid) {
-          <span class="error-text">Please enter a valid Egyptian mobile number (11 digits).</span>
+          <span class="error-text">Please enter a valid phone number (8–18 digits).</span>
         }
       </div>
 

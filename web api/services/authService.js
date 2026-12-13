@@ -1,80 +1,303 @@
 const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
+const slugify = require("slugify");
 const asyncHandler = require("express-async-handler");
 const ApiError = require("../utils/apiError");
-const sendEmail = require("../utils/sendEmail");
-const createToken = require("../utils/createToken");
+const { enqueueEmail } = require("../utils/emailQueue");
+const {
+  createToken,
+  hashToken,
+  generateRefreshToken,
+  setRefreshCookie,
+  clearRefreshCookie,
+  REFRESH_COOKIE_NAME,
+} = require("../utils/createToken");
+const { buildImageUrl } = require("../utils/storage");
 const prisma = require("../config/prismaClient");
 
-// Helper to strip password from user object
+const MAX_RESET_ATTEMPTS = 5;
+
 const sanitizeUser = (user) => {
-  const { password, ...rest } = user;
-  return rest;
+  if (!user) return null;
+  const {
+    password,
+    passwordResetCode,
+    passwordResetExpires,
+    passwordResetVerified,
+    passwordResetAttempts,
+    emailVerifyToken,
+    emailVerifyExpires,
+    ...rest
+  } = user;
+  return {
+    ...rest,
+    _id: rest.id,
+    profileImg: buildImageUrl(rest.profileImg, "users"),
+  };
 };
 
-exports.signup = asyncHandler(async (req, res, next) => {
-  const hashedPassword = await bcrypt.hash(req.body.password, 12);
-  const user = await prisma.user.create({
+// Issue access JWT + DB-backed HttpOnly refresh token cookie
+async function issueSessionTokens(user, req, res, familyId = null) {
+  const accessToken = createToken(user.id);
+  const { raw, tokenHash, expiresAt } = generateRefreshToken();
+  const family = familyId || crypto.randomUUID();
+
+  await prisma.refreshToken.create({
     data: {
-      name: req.body.name,
-      email: req.body.email,
-      password: hashedPassword,
+      tokenHash,
+      familyId: family,
+      userId: user.id,
+      expiresAt,
+      userAgent: (req.headers["user-agent"] || "").slice(0, 255) || null,
+      ip: req.ip || null,
     },
   });
 
-  const token = createToken(user.id);
-  res.status(201).json({ data: sanitizeUser(user), token });
+  setRefreshCookie(res, raw, expiresAt);
+  return { accessToken, refreshToken: raw };
+}
+
+// Convert route pattern like "/api/v1/orders/:id" into safe regex
+function matchRoutePattern(pattern, actualPath) {
+  const trimmed = (pattern || "").trim();
+  if (trimmed === "*") return true;
+  const escaped = trimmed
+    .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+    .replace(/:[^/]+/g, "[^/]+")
+    .replace(/\*/g, ".*");
+  const regex = new RegExp(`^${escaped}/?$`, "i");
+  return regex.test(actualPath);
+}
+
+// ─── SIGNUP (with Soft-Enforced Email Verification) ──────────────────────────
+exports.signup = asyncHandler(async (req, res) => {
+  const hashedPassword = await bcrypt.hash(req.body.password, 12);
+  const rawVerifyToken = crypto.randomBytes(32).toString("hex");
+  const verifyTokenHash = hashToken(rawVerifyToken);
+
+  const user = await prisma.user.create({
+    data: {
+      name: req.body.name.trim(),
+      slug: req.body.slug || slugify(req.body.name, { lower: true }),
+      email: req.body.email.trim().toLowerCase(),
+      phone: req.body.phone || null,
+      password: hashedPassword,
+      isEmailVerified: false,
+      emailVerifyToken: verifyTokenHash,
+      emailVerifyExpires: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    },
+  });
+
+  const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:4200").replace(/\/$/, "");
+  const verifyUrl = `${frontendUrl}/verify-email/${rawVerifyToken}`;
+
+  await enqueueEmail({
+    type: "VERIFY_EMAIL",
+    to: user.email,
+    subject: "Verify your ShopVerse email address",
+    data: { name: user.name, verifyUrl },
+    userId: user.id,
+  });
+
+  const { accessToken } = await issueSessionTokens(user, req, res);
+
+  const response = { data: sanitizeUser(user), token: accessToken };
+  if (process.env.NODE_ENV === "development") {
+    response.devVerifyToken = rawVerifyToken;
+  }
+  res.status(201).json(response);
 });
 
+// ─── LOGIN (Rejects inactive users) ──────────────────────────────────────────
 exports.login = asyncHandler(async (req, res, next) => {
-  const user = await prisma.user.findUnique({
-    where: { email: req.body.email },
-  });
+  const email = (req.body.email || "").trim().toLowerCase();
+  const user = await prisma.user.findUnique({ where: { email } });
 
   if (!user || !(await bcrypt.compare(req.body.password, user.password))) {
     return next(new ApiError("Incorrect email or password", 401));
   }
 
-  const token = createToken(user.id);
-  res.status(200).json({ data: sanitizeUser(user), token });
-});
-
-exports.protect = asyncHandler(async (req, res, next) => {
-  let token;
-  if (
-    req.headers.authorization &&
-    req.headers.authorization.startsWith("Bearer")
-  ) {
-    token = req.headers.authorization.split(" ")[1];
-  } else if (req.query.token) {
-    token = req.query.token;
-  }
-  if (!token) {
+  if (!user.active) {
     return next(
-      new ApiError("You are not login, Please login to get access this route", 401)
+      new ApiError("This account has been deactivated. Please contact support.", 403)
     );
   }
 
-  const decoded = jwt.verify(token, process.env.JWT_SECRET_KEY || process.env.JWT_SECRET);
+  const { accessToken } = await issueSessionTokens(user, req, res);
+  res.status(200).json({ data: sanitizeUser(user), token: accessToken });
+});
+
+// ─── REFRESH TOKEN (Rotation + Reuse Detection) ──────────────────────────────
+exports.refreshAccessToken = asyncHandler(async (req, res, next) => {
+  const rawRefresh = req.cookies?.[REFRESH_COOKIE_NAME] || req.body?.refreshToken;
+  if (!rawRefresh) {
+    return next(new ApiError("Refresh token is missing. Please login again.", 401));
+  }
+
+  const tokenHash = hashToken(rawRefresh);
+  const existing = await prisma.refreshToken.findUnique({
+    where: { tokenHash },
+    include: { user: true },
+  });
+
+  if (!existing) {
+    clearRefreshCookie(res);
+    return next(new ApiError("Invalid refresh token. Please login again.", 401));
+  }
+
+  // Reuse detection: if token was already revoked, revoke entire family!
+  if (existing.revokedAt) {
+    await prisma.refreshToken.updateMany({
+      where: { familyId: existing.familyId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    clearRefreshCookie(res);
+    return next(new ApiError("Refresh token reuse detected. Please login again.", 401));
+  }
+
+  if (existing.expiresAt < new Date()) {
+    clearRefreshCookie(res);
+    return next(new ApiError("Refresh token expired. Please login again.", 401));
+  }
+
+  if (!existing.user || !existing.user.active) {
+    clearRefreshCookie(res);
+    return next(new ApiError("User account is inactive or no longer exists.", 401));
+  }
+
+  // Revoke used token and rotate in same family
+  await prisma.refreshToken.update({
+    where: { id: existing.id },
+    data: { revokedAt: new Date() },
+  });
+
+  const { accessToken } = await issueSessionTokens(existing.user, req, res, existing.familyId);
+  res.status(200).json({
+    status: "success",
+    token: accessToken,
+    data: sanitizeUser(existing.user),
+  });
+});
+
+// ─── LOGOUT (Server-side revocation) ─────────────────────────────────────────
+exports.logout = asyncHandler(async (req, res) => {
+  const rawRefresh = req.cookies?.[REFRESH_COOKIE_NAME] || req.body?.refreshToken;
+  if (rawRefresh) {
+    const tokenHash = hashToken(rawRefresh);
+    const existing = await prisma.refreshToken.findUnique({ where: { tokenHash } });
+    if (existing) {
+      await prisma.refreshToken.updateMany({
+        where: { familyId: existing.familyId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }
+  }
+  clearRefreshCookie(res);
+  res.status(200).json({ status: "success", message: "Logged out successfully" });
+});
+
+// ─── EMAIL VERIFICATION ──────────────────────────────────────────────────────
+exports.verifyEmail = asyncHandler(async (req, res, next) => {
+  const rawToken = req.params.token;
+  if (!rawToken) return next(new ApiError("Verification token is required", 400));
+
+  const tokenHash = hashToken(rawToken);
+  const user = await prisma.user.findFirst({
+    where: {
+      emailVerifyToken: tokenHash,
+      emailVerifyExpires: { gt: new Date() },
+    },
+  });
+
+  if (!user) {
+    return next(new ApiError("Verification link is invalid or has expired", 400));
+  }
+
+  const updated = await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      isEmailVerified: true,
+      emailVerifyToken: null,
+      emailVerifyExpires: null,
+    },
+  });
+
+  res.status(200).json({
+    status: "success",
+    message: "Email verified successfully",
+    data: sanitizeUser(updated),
+  });
+});
+
+exports.resendVerificationEmail = asyncHandler(async (req, res, next) => {
+  const user = await prisma.user.findUnique({ where: { id: req.user.id } });
+  if (!user) return next(new ApiError("User not found", 404));
+  if (user.isEmailVerified) {
+    return res.status(200).json({ status: "success", message: "Email is already verified" });
+  }
+
+  const rawVerifyToken = crypto.randomBytes(32).toString("hex");
+  const verifyTokenHash = hashToken(rawVerifyToken);
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      emailVerifyToken: verifyTokenHash,
+      emailVerifyExpires: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    },
+  });
+
+  const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:4200").replace(/\/$/, "");
+  await enqueueEmail({
+    type: "VERIFY_EMAIL",
+    to: user.email,
+    subject: "Verify your ShopVerse email address",
+    data: { name: user.name, verifyUrl: `${frontendUrl}/verify-email/${rawVerifyToken}` },
+    userId: user.id,
+  });
+
+  const payload = { status: "success", message: "Verification email sent" };
+  if (process.env.NODE_ENV === "development") {
+    payload.devVerifyToken = rawVerifyToken;
+  }
+  res.status(200).json(payload);
+});
+
+// ─── JWT PROTECT (Header only, checks active & passwordChangedAt) ────────────
+exports.protect = asyncHandler(async (req, res, next) => {
+  let token;
+  if (req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
+    token = req.headers.authorization.split(" ")[1];
+  }
+  if (!token) {
+    return next(new ApiError("You are not logged in. Please login to access this route.", 401));
+  }
+
+  const decoded = jwt.verify(
+    token,
+    process.env.JWT_SECRET_KEY || process.env.JWT_SECRET
+  );
 
   const currentUser = await prisma.user.findUnique({
     where: { id: decoded.userId },
   });
   if (!currentUser) {
     return next(
-      new ApiError("The user that belong to this token does no longer exist", 401)
+      new ApiError("The user belonging to this token no longer exists.", 401)
+    );
+  }
+  if (!currentUser.active) {
+    return next(
+      new ApiError("This account has been deactivated. Please contact support.", 401)
     );
   }
 
   if (currentUser.passwordChangedAt) {
-    const passChangedTimestamp = parseInt(
-      currentUser.passwordChangedAt.getTime() / 1000,
-      10
-    );
+    const passChangedTimestamp = Math.floor(currentUser.passwordChangedAt.getTime() / 1000);
     if (passChangedTimestamp > decoded.iat) {
       return next(
-        new ApiError("User recently changed his password. please login again..", 401)
+        new ApiError("Password was recently changed. Please login again.", 401)
       );
     }
   }
@@ -83,29 +306,25 @@ exports.protect = asyncHandler(async (req, res, next) => {
   next();
 });
 
+// ─── API KEY PROTECT (Hashed lookup, header-only, strict permissions) ────────
 exports.protectApiKey = asyncHandler(async (req, res, next) => {
-  let key = req.headers["x-api-key"] || req.query.apiKey;
-
-  if (!key && req.headers.authorization && req.headers.authorization.startsWith("Key")) {
-    key = req.headers.authorization.split(" ")[1];
+  let rawKey = req.headers["x-api-key"];
+  if (!rawKey && req.headers.authorization && req.headers.authorization.startsWith("Key ")) {
+    rawKey = req.headers.authorization.split(" ")[1];
+  }
+  if (!rawKey) {
+    return next(new ApiError("Authentication required (Bearer token or x-api-key header)", 401));
   }
 
-  if (!key) {
-    return next(new ApiError("API Key is required to access this route", 401));
-  }
-
+  const keyHash = hashToken(rawKey.trim());
   const apiKeyDoc = await prisma.apiKey.findFirst({
-    where: { key, isActive: true },
-    include: {
-      user: true,
-      permissions: true,
-    },
+    where: { keyHash, isActive: true },
+    include: { user: true, permissions: true },
   });
 
   if (!apiKeyDoc) {
     return next(new ApiError("Invalid or inactive API Key", 401));
   }
-
   if (apiKeyDoc.expiresAt && apiKeyDoc.expiresAt < new Date()) {
     return next(new ApiError("API Key has expired", 401));
   }
@@ -117,63 +336,65 @@ exports.protectApiKey = asyncHandler(async (req, res, next) => {
     );
   }
 
-  if (apiKeyDoc.permissions && apiKeyDoc.permissions.length > 0) {
-    const routeTemplate = req.route
-      ? `${req.baseUrl}${req.route.path === "/" ? "" : req.route.path}`
-      : req.originalUrl.split("?")[0];
-    const currentMethod = req.method.toUpperCase();
-
-    const isAllowed = apiKeyDoc.permissions.some((permission) => {
-      const permRoute = permission.route.trim();
-      const routeMatch = permRoute === "*" || permRoute === routeTemplate;
-      const methodMatch =
-        permission.methods.includes("*") ||
-        permission.methods.some((m) => m.toUpperCase() === currentMethod);
-      return routeMatch && methodMatch;
-    });
-
-    if (!isAllowed) {
-      return next(
-        new ApiError(`API Key does not have permission to access ${currentMethod} ${routeTemplate}`, 403)
-      );
-    }
+  // Require explicit permissions (deny-by-default if permissions array is empty)
+  if (!apiKeyDoc.permissions || apiKeyDoc.permissions.length === 0) {
+    return next(new ApiError("API Key has no assigned route permissions", 403));
   }
+
+  const actualPath = req.originalUrl.split("?")[0];
+  const currentMethod = req.method.toUpperCase();
+
+  const isAllowed = apiKeyDoc.permissions.some((permission) => {
+    const routeMatch = matchRoutePattern(permission.route, actualPath);
+    const methodMatch =
+      permission.methods.includes("*") ||
+      permission.methods.some((m) => m.toUpperCase() === currentMethod);
+    return routeMatch && methodMatch;
+  });
+
+  if (!isAllowed) {
+    return next(
+      new ApiError(`API Key does not have permission to access ${currentMethod} ${actualPath}`, 403)
+    );
+  }
+
+  // Update lastUsedAt asynchronously (non-blocking)
+  prisma.apiKey
+    .update({ where: { id: apiKeyDoc.id }, data: { lastUsedAt: new Date() } })
+    .catch(() => {});
 
   req.user = currentUser;
   next();
 });
 
 exports.protectOrApiKey = asyncHandler(async (req, res, next) => {
-  let token;
-  if (req.headers.authorization && req.headers.authorization.startsWith("Bearer")) {
-    token = req.headers.authorization.split(" ")[1];
-  }
-
-  if (token) {
+  if (req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
     return exports.protect(req, res, next);
   }
-
   return exports.protectApiKey(req, res, next);
 });
 
 exports.allowedTo = (...roles) =>
   asyncHandler(async (req, res, next) => {
-    if (!roles.includes(req.user.role)) {
+    if (!req.user || !roles.includes(req.user.role)) {
       return next(new ApiError("You are not allowed to access this route", 403));
     }
     next();
   });
 
+// ─── PASSWORD RESET FLOW (Hardened) ──────────────────────────────────────────
 exports.forgotPassword = asyncHandler(async (req, res, next) => {
-  const user = await prisma.user.findUnique({ where: { email: req.body.email } });
-  if (!user) {
-    const delay = Math.floor(Math.random() * 400) + 400;
+  const email = (req.body.email || "").trim().toLowerCase();
+  const user = await prisma.user.findUnique({ where: { email } });
+
+  if (!user || !user.active) {
+    const delay = crypto.randomInt(200, 450);
     await new Promise((resolve) => setTimeout(resolve, delay));
-    return res.status(200).json({ status: "Success", message: "Reset code sent to email" });
+    return res.status(200).json({ status: "Success", message: "If that email exists, a reset code was sent." });
   }
 
-  const resetCode = Math.floor(100000 + Math.random() * 900000).toString();
-  const hashedResetCode = crypto.createHash("sha256").update(resetCode).digest("hex");
+  const resetCode = crypto.randomInt(100000, 1000000).toString();
+  const hashedResetCode = hashToken(resetCode);
 
   await prisma.user.update({
     where: { id: user.id },
@@ -181,22 +402,30 @@ exports.forgotPassword = asyncHandler(async (req, res, next) => {
       passwordResetCode: hashedResetCode,
       passwordResetExpires: new Date(Date.now() + 10 * 60 * 1000),
       passwordResetVerified: false,
+      passwordResetAttempts: 0,
     },
   });
 
-  const message = `Hi ${user.name},\n We received a request to reset the password on your E-shop Account. \n ${resetCode} \n Enter this code to complete the reset. \n Thanks for helping us keep your account secure.\n The E-shop Team`;
-  try {
-    await sendEmail({
-      email: user.email,
-      subject: "Your password reset code (valid for 10 min)",
-      message,
-    });
-  } catch (err) {
-    if (process.env.NODE_ENV !== "production") {
-      console.warn(`[DEV FALLBACK] Email send failed; reset code for ${user.email}: ${resetCode}`);
+  const emailResult = await enqueueEmail({
+    type: "PASSWORD_RESET_EMAIL",
+    to: user.email,
+    subject: "Your ShopVerse password reset code (valid for 10 min)",
+    data: { name: user.name, resetCode },
+    userId: user.id,
+  });
+
+  if (!emailResult.queued && !emailResult.delivered) {
+    if (process.env.NODE_ENV === "development") {
       return res.status(200).json({
         status: "Success",
         message: "Reset code generated (development fallback)",
+        devResetCode: resetCode,
+      });
+    }
+    if (process.env.NODE_ENV === "test") {
+      return res.status(200).json({
+        status: "Success",
+        message: "Reset code generated",
         devResetCode: resetCode,
       });
     }
@@ -206,63 +435,113 @@ exports.forgotPassword = asyncHandler(async (req, res, next) => {
         passwordResetCode: null,
         passwordResetExpires: null,
         passwordResetVerified: null,
+        passwordResetAttempts: 0,
       },
     });
-    return next(new ApiError("There is an error in sending email", 500));
+    return next(new ApiError("Unable to send password reset email right now", 500));
   }
 
   res.status(200).json({ status: "Success", message: "Reset code sent to email" });
 });
 
 exports.verifyPassResetCode = asyncHandler(async (req, res, next) => {
-  if (!req.body.resetCode || typeof req.body.resetCode !== "string") {
+  const email = (req.body.email || "").trim().toLowerCase();
+  const resetCode = (req.body.resetCode || "").trim();
+
+  if (!resetCode) {
     return next(new ApiError("Reset code is required", 400));
   }
 
-  const hashedResetCode = crypto
-    .createHash("sha256")
-    .update(req.body.resetCode.trim())
-    .digest("hex");
+  const hashedResetCode = hashToken(resetCode);
 
-  const user = await prisma.user.findFirst({
-    where: {
-      passwordResetCode: hashedResetCode,
-      passwordResetExpires: { gt: new Date() },
-    },
-  });
-  if (!user) {
-    return next(new ApiError("Reset code invalid or expired", 400));
+  // Scope strictly by email when supplied (required by validator); also check attempt cap
+  let user;
+  if (email) {
+    user = await prisma.user.findUnique({ where: { email } });
+    if (!user || !user.passwordResetCode || !user.passwordResetExpires) {
+      return next(new ApiError("Reset code invalid or expired", 400));
+    }
+    if (user.passwordResetAttempts >= MAX_RESET_ATTEMPTS) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          passwordResetCode: null,
+          passwordResetExpires: null,
+          passwordResetVerified: false,
+          passwordResetAttempts: 0,
+        },
+      });
+      return next(new ApiError("Too many failed attempts. Please request a new reset code.", 429));
+    }
+    if (user.passwordResetExpires <= new Date() || user.passwordResetCode !== hashedResetCode) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { passwordResetAttempts: { increment: 1 } },
+      });
+      return next(new ApiError("Reset code invalid or expired", 400));
+    }
+  } else {
+    user = await prisma.user.findFirst({
+      where: {
+        passwordResetCode: hashedResetCode,
+        passwordResetExpires: { gt: new Date() },
+      },
+    });
+    if (!user) {
+      return next(new ApiError("Reset code invalid or expired", 400));
+    }
   }
 
   await prisma.user.update({
     where: { id: user.id },
-    data: { passwordResetVerified: true },
+    data: { passwordResetVerified: true, passwordResetAttempts: 0 },
   });
 
   res.status(200).json({ status: "Success" });
 });
 
 exports.resetPassword = asyncHandler(async (req, res, next) => {
-  const user = await prisma.user.findUnique({ where: { email: req.body.email } });
+  const email = (req.body.email || "").trim().toLowerCase();
+  const newPassword = req.body.newPassword;
+
+  if (!email || !newPassword || typeof newPassword !== "string" || newPassword.length < 6) {
+    return next(new ApiError("Valid email and new password (min 6 chars) are required", 400));
+  }
+
+  const user = await prisma.user.findUnique({ where: { email } });
   if (!user) {
-    return next(new ApiError(`There is no user with email ${req.body.email}`, 404));
+    return next(new ApiError(`No user found with email ${email}`, 404));
   }
 
-  if (!user.passwordResetVerified) {
-    return next(new ApiError("Reset code not verified", 400));
+  if (
+    !user.passwordResetVerified ||
+    !user.passwordResetExpires ||
+    user.passwordResetExpires <= new Date()
+  ) {
+    return next(new ApiError("Reset code not verified or has expired", 400));
   }
 
-  const hashedPassword = await bcrypt.hash(req.body.newPassword, 12);
-  await prisma.user.update({
-    where: { id: user.id },
-    data: {
-      password: hashedPassword,
-      passwordResetCode: null,
-      passwordResetExpires: null,
-      passwordResetVerified: null,
-    },
-  });
+  const hashedPassword = await bcrypt.hash(newPassword, 12);
+  const now = new Date();
 
-  const token = createToken(user.id);
-  res.status(200).json({ token });
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: user.id },
+      data: {
+        password: hashedPassword,
+        passwordChangedAt: now,
+        passwordResetCode: null,
+        passwordResetExpires: null,
+        passwordResetVerified: null,
+        passwordResetAttempts: 0,
+      },
+    }),
+    prisma.refreshToken.updateMany({
+      where: { userId: user.id, revokedAt: null },
+      data: { revokedAt: now },
+    }),
+  ]);
+
+  const { accessToken } = await issueSessionTokens(user, req, res);
+  res.status(200).json({ status: "Success", token: accessToken });
 });

@@ -62,16 +62,59 @@
           </div>
         </div>
 
-        <div class="form-group">
-          <label for="category">Category <span class="required-star">*</span></label>
-          <select id="category" formControlName="category">
-            <option value="" disabled selected>Select a Category</option>
-            @for (cat of categories; track (cat.id || cat._id)) {
-            <option [value]="cat.id || cat._id">{{ cat.name }}</option>
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label for="category">Category <span class="required-star">*</span></label>
+            <select id="category" formControlName="category" (change)="onCategoryChange()">
+              <option value="" disabled>Select a Category</option>
+              @for (cat of categories; track (cat.id || cat._id)) {
+              <option [value]="cat.id || cat._id">{{ cat.name }}</option>
+              }
+            </select>
+            @if (productForm.get('category')?.touched && productForm.get('category')?.invalid) {
+            <span class="error-text">Category is required.</span>
             }
-          </select>
-          @if (productForm.get('category')?.touched && productForm.get('category')?.invalid) {
-          <span class="error-text">Category is required.</span>
+          </div>
+
+          <div class="form-group flex-1">
+            <label for="subCategory">Subcategory</label>
+            <select id="subCategory" formControlName="subCategory">
+              <option value="">None</option>
+              @for (sub of filteredSubcategories; track (sub.id || sub._id)) {
+              <option [value]="sub.id || sub._id">{{ sub.name }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-group flex-1">
+            <label for="brand">Brand</label>
+            <select id="brand" formControlName="brand">
+              <option value="">None</option>
+              @for (b of brands; track (b.id || b._id)) {
+              <option [value]="b.id || b._id">{{ b.name }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <!-- Optional SKU Variants -->
+        <div class="form-group">
+          <div class="flex items-center justify-between mb-1">
+            <label class="!mb-0">SKU Variants (Optional)</label>
+            <button type="button" (click)="addVariantRow()" class="text-xs font-bold text-brand hover:underline cursor-pointer">+ Add Variant</button>
+          </div>
+          @for (v of variants; track $index) {
+            <div class="grid grid-cols-6 gap-1.5 mb-2 items-center">
+              <input type="text" [(ngModel)]="v.sku" [ngModelOptions]="{standalone: true}" placeholder="SKU" class="px-2 py-1 text-xs rounded border border-line-strong" />
+              <input type="text" [(ngModel)]="v.color" [ngModelOptions]="{standalone: true}" placeholder="Color" class="px-2 py-1 text-xs rounded border border-line-strong" />
+              <input type="text" [(ngModel)]="v.size" [ngModelOptions]="{standalone: true}" placeholder="Size" class="px-2 py-1 text-xs rounded border border-line-strong" />
+              <input type="text" [(ngModel)]="v.storage" [ngModelOptions]="{standalone: true}" placeholder="Storage" class="px-2 py-1 text-xs rounded border border-line-strong" />
+              <input type="number" [(ngModel)]="v.price" [ngModelOptions]="{standalone: true}" placeholder="Price" class="px-2 py-1 text-xs rounded border border-line-strong" />
+              <div class="flex items-center gap-1">
+                <input type="number" [(ngModel)]="v.quantity" [ngModelOptions]="{standalone: true}" placeholder="Qty" class="w-14 px-1.5 py-1 text-xs rounded border border-line-strong" />
+                <button type="button" (click)="removeVariantRow($index)" class="text-rose-600 cursor-pointer"><i class="pi pi-times text-xs"></i></button>
+              </div>
+            </div>
           }
         </div>
 
@@ -219,9 +262,11 @@
                 <button class="action-btn edit-btn" (click)="openEditForm(prod)" title="Edit product">
                   <i class="pi pi-pencil"></i>
                 </button>
-                <button class="action-btn delete-btn" (click)="deleteProduct(prod.id || prod._id)" title="Delete product">
-                  <i class="pi pi-trash"></i>
-                </button>
+                @if (isSuperAdmin) {
+                  <button class="action-btn delete-btn" (click)="deleteProduct(prod.id || prod._id)" title="Delete product">
+                    <i class="pi pi-trash"></i>
+                  </button>
+                }
               </div>
             </td>
           </tr>

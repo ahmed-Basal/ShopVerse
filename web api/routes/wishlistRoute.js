@@ -1,19 +1,27 @@
 const express = require("express");
-
-const authService = require("../services/authService");
-
 const {
   addProductToWishlist,
   removeProductFromWishlist,
   getLoggedUserWishlist,
 } = require("../services/wishlistService");
+const {
+  addWishlistValidator,
+  removeWishlistValidator,
+} = require("../utils/validators/wishlistValidator");
+const authService = require("../services/authService");
 
 const router = express.Router();
 
-router.use(authService.protectOrApiKey, authService.allowedTo("user", "admin", "manager"));
+router.use(
+  authService.protectOrApiKey,
+  authService.allowedTo("user", "admin", "manager")
+);
 
-router.route("/").post(addProductToWishlist).get(getLoggedUserWishlist);
+router
+  .route("/")
+  .post(addWishlistValidator, addProductToWishlist)
+  .get(getLoggedUserWishlist);
 
-router.delete("/:productId", removeProductFromWishlist);
+router.delete("/:productId", removeWishlistValidator, removeProductFromWishlist);
 
 module.exports = router;

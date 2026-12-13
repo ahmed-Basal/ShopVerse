@@ -4,11 +4,12 @@ import { OrdersService } from '../../core/service/orders.service';
 import { NotifecationsService } from '../../core/service/notifecations.service';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { OrderModel } from '../../core/models/orders/order.model';
+import { AppCurrencyPipe } from '../../core/pipes/app-currency.pipe';
 
 @Component({
   selector: 'app-order-confirmation',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, AppCurrencyPipe],
   templateUrl: './order-confirmation.component.html',
   styleUrl: './order-confirmation.component.scss'
 })
@@ -16,10 +17,13 @@ export class OrderConfirmationComponent implements OnInit, OnDestroy {
   loading = true;
   paymentConfirmed = false;
   isStripeReturn = false;
+  stripeSessionId: string | null = null;
   orders: OrderModel[] = [];
   latestOrder: OrderModel | null = null;
   pollInterval: any = null;
   pollCount = 0;
+
+  readonly steps = ['pending', 'confirmed', 'processing', 'shipped', 'delivered'];
 
   constructor(
     private _orders: OrdersService,
@@ -29,6 +33,7 @@ export class OrderConfirmationComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.isStripeReturn = this._route.snapshot.queryParams['stripe'] === 'true';
+    this.stripeSessionId = this._route.snapshot.queryParams['session_id'] || null;
     this.loadOrders();
   }
 
@@ -37,9 +42,13 @@ export class OrderConfirmationComponent implements OnInit, OnDestroy {
     this._orders.getOrders().subscribe({
       next: (res) => {
         this.orders = res.data || [];
-        this.latestOrder = this.orders[0] || null;
-        if (this.latestOrder && this.latestOrder.isPaid) {
-          this.paymentConfirmed = true;
+        if (this.stripeSessionId) {
+          const matched = this.orders.find((o: any) => o.stripeSessionId === this.stripeSessionId);
+          this.latestOrder = matched || this.orders[0] || null;
+          this.paymentConfirmed = Boolean(matched?.isPaid);
+        } else {
+          this.latestOrder = this.orders[0] || null;
+          this.paymentConfirmed = Boolean(this.isStripeReturn && this.latestOrder?.isPaid);
         }
         this.loading = false;
 
@@ -47,8 +56,7 @@ export class OrderConfirmationComponent implements OnInit, OnDestroy {
           this.startStripePoll();
         }
       },
-      error: (err) => {
-        console.error('Error fetching orders:', err);
+      error: () => {
         this.loading = false;
       },
     });
@@ -58,30 +66,56 @@ export class OrderConfirmationComponent implements OnInit, OnDestroy {
     this.pollCount = 0;
     this.pollInterval = setInterval(() => {
       this.pollCount++;
-      if (this.pollCount >= 5 || this.paymentConfirmed) {
+      if (this.pollCount >= 6 || this.paymentConfirmed) {
         clearInterval(this.pollInterval);
-      } else {
-        this._orders.getOrders().subscribe({
+        return;
+      }
+      this._orders
+        .getOrders(this.stripeSessionId ? { stripeSessionId: this.stripeSessionId } : undefined)
+        .subscribe({
           next: (res) => {
-            this.orders = res.data || [];
-            if (this.orders.length > 0) {
-              this.latestOrder = this.orders[0];
-              if (this.latestOrder.isPaid) {
-                this.paymentConfirmed = true;
-                clearInterval(this.pollInterval);
-                this._toast.showSuccess('Payment Confirmed!', 'Your Stripe payment was successfully verified.');
-              }
+            const list = res.data || [];
+            const matched = this.stripeSessionId
+              ? list.find((o: any) => o.stripeSessionId === this.stripeSessionId)
+              : list[0];
+            if (matched && matched.isPaid) {
+              this.paymentConfirmed = true;
+              this.latestOrder = matched;
+              clearInterval(this.pollInterval);
+              this._toast.showSuccess('Payment Confirmed!', 'Your Stripe payment has been verified.');
+              this.loadOrders();
             }
           },
           error: () => {},
         });
-      }
-    }, 3000);
+    }, 2500);
+  }
+
+  canCancel(order: any): boolean {
+    const status = order.status || (order.isDelivered ? 'delivered' : 'pending');
+    return status === 'pending' || status === 'confirmed';
+  }
+
+  cancelOrder(order: any): void {
+    if (!confirm('Are you sure you want to cancel this order? Inventory will be restored.')) return;
+    const id = order.id || order._id;
+    this._orders.cancelOrder(id, 'Cancelled by customer').subscribe({
+      next: () => {
+        this._toast.showSuccess('Order Cancelled', 'Your order was cancelled successfully.');
+        this.loadOrders();
+      },
+      error: (err) => {
+        this._toast.showError('Error', err?.error?.message || 'Could not cancel order.');
+      },
+    });
+  }
+
+  stepIndex(order: any): number {
+    const status = order.status || (order.isDelivered ? 'delivered' : order.isPaid ? 'confirmed' : 'pending');
+    return this.steps.indexOf(status);
   }
 
   ngOnDestroy(): void {
-    if (this.pollInterval) {
-      clearInterval(this.pollInterval);
-    }
+    if (this.pollInterval) clearInterval(this.pollInterval);
   }
 }

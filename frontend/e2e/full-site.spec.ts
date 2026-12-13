@@ -199,9 +199,9 @@ test.describe.serial('ShopVerse Full-Stack E2E Suite', () => {
     await page.locator('button[title="Remove from Wishlist"]').first().click();
     await page.waitForTimeout(400);
 
-    // Product details -> submit review on 3rd product (avoid seeded review conflict)
+    // Product details -> submit review on an in-stock product (avoid seeded review conflict)
     await page.goto('/products', { waitUntil: 'networkidle' });
-    await page.locator('app-card h3').nth(2).click();
+    await page.locator('app-card:has(button:has-text("Add to Cart"):not([disabled])) h3').first().click();
     await expect(page).toHaveURL(/\/details\//, { timeout: 10_000 });
     await page.waitForTimeout(500);
 
@@ -241,19 +241,19 @@ test.describe.serial('ShopVerse Full-Stack E2E Suite', () => {
 
     // Redirects to /orders and displays the new order immediately
     await page.waitForURL(/\/orders/, { timeout: 15_000 });
-    await expect(page.getByText(/Order #/i).first()).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/Order #|SV-\d{4}-/i).first()).toBeVisible({ timeout: 10_000 });
 
     // Profile: Orders tab & Address Add/Edit/Delete
     await page.goto('/profile', { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: /order history/i }).click();
-    await expect(page.getByText(/Order ID/i).first()).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/Order ID|SV-\d{4}-/i).first()).toBeVisible({ timeout: 10_000 });
 
     await page.getByRole('button', { name: /addresses/i }).click();
     await page.getByRole('button', { name: /add new address/i }).click();
-    await page.getByPlaceholder('e.g. Home').fill('E2E Office');
-    await page.getByPlaceholder('e.g. Cairo').fill('Giza');
-    await page.getByPlaceholder(/Street, Building/i).fill('55 Nile St');
-    await page.getByPlaceholder('e.g. 01xxxxxxxxx').fill('01112345678');
+    await page.locator('input[formControlName="alias"]').fill('E2E Office');
+    await page.locator('input[formControlName="city"]').fill('Giza');
+    await page.locator('textarea[formControlName="details"]').fill('55 Nile St');
+    await page.locator('input[formControlName="phone"]').fill('01112345678');
     await page.getByRole('button', { name: /save address/i }).click();
     await expect(page.getByText('E2E Office')).toBeVisible({ timeout: 10_000 });
 
@@ -306,12 +306,19 @@ test.describe.serial('ShopVerse Full-Stack E2E Suite', () => {
     await expect(page).toHaveURL(/\/dashboard/);
     await expect(page.getByText('Dashboard Overview')).toBeVisible();
 
-    // Categories CRUD
+    // Categories CRUD + Cleanup
     await page.goto('/dashboard/categories', { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: /add category/i }).click();
     await page.locator('input[formControlName="name"]').fill(`E2E Cat ${e2eStamp}`);
     await page.getByRole('button', { name: /create|save/i }).click();
     await expect(page.getByText(`E2E Cat ${e2eStamp}`)).toBeVisible({ timeout: 10_000 });
+    const catDeleteBtn = page.locator('div', { hasText: `E2E Cat ${e2eStamp}` }).locator('button[title*="Delete"]').first();
+    if (await catDeleteBtn.count() > 0) {
+      await catDeleteBtn.click();
+      const confirmDel = page.getByRole('button', { name: /^delete$/i });
+      if (await confirmDel.count() > 0) await confirmDel.click();
+      await page.waitForTimeout(400);
+    }
 
     // Brands CRUD
     await page.goto('/dashboard/brands', { waitUntil: 'networkidle' });
@@ -329,7 +336,7 @@ test.describe.serial('ShopVerse Full-Stack E2E Suite', () => {
     await page.locator('input[formControlName="name"]').fill(`E2ECPN${e2eStamp}`);
     await page.locator('input[formControlName="expire"]').fill('2028-12-31');
     await page.locator('input[formControlName="discount"]').fill('15');
-    await page.getByRole('button', { name: /create|save/i }).click();
+    await page.locator('form button[type="submit"]').click();
     await expect(page.getByText(`E2ECPN${e2eStamp}`)).toBeVisible({ timeout: 10_000 });
     page.once('dialog', (d) => d.accept());
     await page.locator('tr', { hasText: `E2ECPN${e2eStamp}` }).locator('button:has(i.pi-trash)').click();
@@ -337,12 +344,12 @@ test.describe.serial('ShopVerse Full-Stack E2E Suite', () => {
 
     // Orders: Mark latest order as Paid & Delivered
     await page.goto('/dashboard/orders', { waitUntil: 'networkidle' });
-    const payBtn = page.locator('button.pay-btn').first();
+    const payBtn = page.getByRole('button', { name: /mark paid/i }).first();
     if (await payBtn.count() > 0) {
       await payBtn.click();
       await page.waitForTimeout(500);
     }
-    const deliverBtn = page.locator('button.deliver-btn').first();
+    const deliverBtn = page.getByRole('button', { name: /^deliver$/i }).first();
     if (await deliverBtn.count() > 0) {
       await deliverBtn.click();
       await page.waitForTimeout(500);
@@ -353,9 +360,15 @@ test.describe.serial('ShopVerse Full-Stack E2E Suite', () => {
     const e2eUserRow = page.locator('tr', { hasText: e2eEmail });
     if (await e2eUserRow.count() > 0) {
       page.once('dialog', (d) => d.accept());
-      await e2eUserRow.locator('button.delete-btn').click();
+      await e2eUserRow.locator('button[title="Delete User"], button.delete-btn').click();
       await page.waitForTimeout(500);
     }
+
+    // Admin Reviews Moderation & Audit Logs
+    await page.goto('/dashboard/reviews', { waitUntil: 'networkidle' });
+    await expect(page.getByText('Reviews Moderation')).toBeVisible();
+    await page.goto('/dashboard/audit-logs', { waitUntil: 'networkidle' });
+    await expect(page.getByText('Admin Audit Logs')).toBeVisible();
 
     assertNoCriticalErrors(monitor, 'Admin Full CRUD');
   });
@@ -490,5 +503,79 @@ test.describe.serial('ShopVerse Full-Stack E2E Suite', () => {
     await assertNoOverflow('/cart tablet');
 
     assertNoCriticalErrors(monitor, 'Mobile & Tablet Responsive Flows');
+  });
+
+  // =========================================================================
+  // 8. NEW FEATURES: DARK MODE, ARABIC RTL, FACETED FILTERS, 404, STATIC PAGES,
+  //    ACCOUNT SETTINGS, API KEYS & ORDER DETAIL RECEIPT
+  // =========================================================================
+  test('8. Storefront UX, Dark Mode, Arabic RTL, Account Settings, API Keys & Order Detail', async ({ page }) => {
+    const monitor = attachMonitors(page);
+
+    // 1. Dark Mode & Arabic RTL toggles
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/home', { waitUntil: 'networkidle' });
+
+    const darkToggle = page.locator('button[title*="Dark Mode"], button[title*="Light Mode"]').first();
+    await expect(darkToggle).toBeVisible();
+    await darkToggle.click();
+    await expect(page.locator('html')).toHaveClass(/dark/);
+
+    const langToggle = page.locator('button[title*="Switch Language"]').first();
+    await expect(langToggle).toBeVisible();
+    await langToggle.click();
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    const rtlOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(rtlOverflow, 'No horizontal overflow in Arabic RTL mode').toBeLessThanOrEqual(2);
+
+    // Toggle back to LTR + Light Mode so downstream assertions stay clean
+    await langToggle.click();
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+    await darkToggle.click();
+    await expect(page.locator('html')).not.toHaveClass(/dark/);
+
+    // 2. Faceted filters on /products with URL query sync
+    await page.goto('/products', { waitUntil: 'networkidle' });
+    await expect(page.locator('app-card').first()).toBeVisible({ timeout: 10_000 });
+    await page.locator('input[placeholder="Max"]').fill('500');
+    await page.getByRole('button', { name: /apply price/i }).click();
+    await page.waitForURL(/maxPrice=500/, { timeout: 10_000 });
+    await page.waitForLoadState('networkidle');
+
+    // 3. 404 Not Found & Static Support Pages
+    await page.goto('/this-page-does-not-exist-404', { waitUntil: 'networkidle' });
+    await expect(page.getByRole('heading', { name: /page not found/i })).toBeVisible({ timeout: 10_000 });
+
+    for (const supportPath of ['/faq', '/shipping', '/returns', '/privacy']) {
+      await page.goto(supportPath, { waitUntil: 'networkidle' });
+      await expect(page.locator('h1').first()).toBeVisible({ timeout: 10_000 });
+    }
+
+    // 4. Logged-in Profile: Account Settings & API Keys tabs + Order Detail page
+    await loginViaUI(page, 'ahmed@gmail.com', 'userpassword123');
+    await page.goto('/profile', { waitUntil: 'networkidle' });
+
+    await page.getByRole('button', { name: /account settings/i }).click();
+    await expect(page.getByText(/profile information|change password/i).first()).toBeVisible({ timeout: 10_000 });
+
+    await page.getByRole('button', { name: /api keys/i }).click();
+    await expect(page.getByText(/developer api keys/i).first()).toBeVisible({ timeout: 10_000 });
+    await page.locator('input[placeholder="e.g. Mobile App Sync"]').fill(`E2E Key ${e2eStamp}`);
+    await page.getByRole('button', { name: /generate key/i }).click();
+    await expect(page.getByText(/copy your new api key now/i)).toBeVisible({ timeout: 10_000 });
+    page.once('dialog', (d) => d.accept());
+    await page.getByRole('button', { name: /^revoke$/i }).first().click();
+    await page.waitForTimeout(500);
+
+    // Order Detail / Receipt view
+    await page.goto('/orders', { waitUntil: 'networkidle' });
+    const viewDetailsLink = page.getByRole('link', { name: /view details/i }).first();
+    await expect(viewDetailsLink).toBeVisible({ timeout: 10_000 });
+    await viewDetailsLink.click();
+    await page.waitForURL(/\/orders\/[a-zA-Z0-9]+/, { timeout: 10_000 });
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByRole('button', { name: /print/i })).toBeVisible({ timeout: 10_000 });
+
+    assertNoCriticalErrors(monitor, 'New Features & Storefront UX');
   });
 });
