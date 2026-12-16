@@ -2,20 +2,21 @@ const asyncHandler = require("express-async-handler");
 const prisma = require("../config/prismaClient");
 
 exports.addProductToWishlist = asyncHandler(async (req, res, next) => {
-  // Upsert: add to wishlist (ignore if already exists)
-  await prisma.wishlistItem.upsert({
+  // Upsert: add to wishlist within current tenant (ignore if already exists)
+  const existing = await prisma.wishlistItem.findFirst({
     where: {
-      userId_productId: {
-        userId: req.user.id,
-        productId: req.body.productId,
-      },
-    },
-    update: {},
-    create: {
       userId: req.user.id,
       productId: req.body.productId,
     },
   });
+  if (!existing) {
+    await prisma.wishlistItem.create({
+      data: {
+        userId: req.user.id,
+        productId: req.body.productId,
+      },
+    });
+  }
 
   const wishlist = await prisma.wishlistItem.findMany({
     where: { userId: req.user.id },

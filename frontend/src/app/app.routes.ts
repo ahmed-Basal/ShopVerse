@@ -85,6 +85,14 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'saas',
+        title: 'SaaS Storefronts & Onboarding — ShopVerse',
+        loadComponent: () =>
+          import('./pages/saas-hub/saas-hub.component').then(
+            (c) => c.SaasHubComponent
+          ),
+      },
+      {
         path: 'specificCategory/:type',
         title: 'Category — ShopVerse',
         loadComponent: () =>
@@ -295,6 +303,22 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/coupons-management/coupons-management.component').then(
             (c) => c.CouponsManagementComponent
+          ),
+      },
+      {
+        path: 'billing',
+        title: 'SaaS Billing & Plan Quotas — ShopVerse Admin',
+        loadComponent: () =>
+          import('./pages/billing-management/billing-management.component').then(
+            (c) => c.BillingManagementComponent
+          ),
+      },
+      {
+        path: 'organizations',
+        title: 'B2B Organizations — ShopVerse Admin',
+        loadComponent: () =>
+          import('./pages/organizations-management/organizations-management.component').then(
+            (c) => c.OrganizationsManagementComponent
           ),
       },
       {

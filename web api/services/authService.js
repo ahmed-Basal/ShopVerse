@@ -37,9 +37,31 @@ const sanitizeUser = (user) => {
   };
 };
 
-// Issue access JWT + DB-backed HttpOnly refresh token cookie
+// Issue access JWT (carrying verified tid + tenantRole claims) + DB-backed HttpOnly refresh token cookie
 async function issueSessionTokens(user, req, res, familyId = null) {
-  const accessToken = createToken(user.id);
+  let tenantId = req.tenantId || null;
+  let tenantRole = null;
+
+  if (tenantId) {
+    const membership = await prisma.raw.tenantMembership.findUnique({
+      where: { tenantId_userId: { tenantId, userId: user.id } },
+    });
+    if (membership) {
+      tenantRole = membership.role;
+    } else {
+      // Check if user owns/belongs to another tenant as primary workspace
+      const primaryMembership = await prisma.raw.tenantMembership.findFirst({
+        where: { userId: user.id },
+        orderBy: { createdAt: "asc" },
+      });
+      if (primaryMembership) {
+        tenantId = primaryMembership.tenantId;
+        tenantRole = primaryMembership.role;
+      }
+    }
+  }
+
+  const accessToken = createToken(user.id, tenantId, tenantRole);
   const { raw, tokenHash, expiresAt } = generateRefreshToken();
   const family = familyId || crypto.randomUUID();
 
@@ -55,7 +77,7 @@ async function issueSessionTokens(user, req, res, familyId = null) {
   });
 
   setRefreshCookie(res, raw, expiresAt);
-  return { accessToken, refreshToken: raw };
+  return { accessToken, refreshToken: raw, tenantId, tenantRole };
 }
 
 // Convert route pattern like "/api/v1/orders/:id" into safe regex
@@ -100,9 +122,17 @@ exports.signup = asyncHandler(async (req, res) => {
     userId: user.id,
   });
 
-  const { accessToken } = await issueSessionTokens(user, req, res);
+  if (req.tenantId) {
+    await prisma.raw.tenantMembership.upsert({
+      where: { tenantId_userId: { tenantId: req.tenantId, userId: user.id } },
+      update: {},
+      create: { tenantId: req.tenantId, userId: user.id, role: "customer" },
+    });
+  }
 
-  const response = { data: sanitizeUser(user), token: accessToken };
+  const { accessToken, tenantId, tenantRole } = await issueSessionTokens(user, req, res);
+
+  const response = { data: sanitizeUser(user), token: accessToken, tenantId, tenantRole };
   if (process.env.NODE_ENV === "development") {
     response.devVerifyToken = rawVerifyToken;
   }
@@ -124,8 +154,8 @@ exports.login = asyncHandler(async (req, res, next) => {
     );
   }
 
-  const { accessToken } = await issueSessionTokens(user, req, res);
-  res.status(200).json({ data: sanitizeUser(user), token: accessToken });
+  const { accessToken, tenantId, tenantRole } = await issueSessionTokens(user, req, res);
+  res.status(200).json({ data: sanitizeUser(user), token: accessToken, tenantId, tenantRole });
 });
 
 // ─── REFRESH TOKEN (Rotation + Reuse Detection) ──────────────────────────────
@@ -303,6 +333,12 @@ exports.protect = asyncHandler(async (req, res, next) => {
   }
 
   req.user = currentUser;
+  if (req.tenantId) {
+    const membership = await prisma.raw.tenantMembership.findUnique({
+      where: { tenantId_userId: { tenantId: req.tenantId, userId: currentUser.id } },
+    });
+    req.tenantRole = membership ? membership.role : null;
+  }
   next();
 });
 
@@ -364,6 +400,12 @@ exports.protectApiKey = asyncHandler(async (req, res, next) => {
     .catch(() => {});
 
   req.user = currentUser;
+  if (req.tenantId) {
+    const membership = await prisma.raw.tenantMembership.findUnique({
+      where: { tenantId_userId: { tenantId: req.tenantId, userId: currentUser.id } },
+    });
+    req.tenantRole = membership ? membership.role : null;
+  }
   next();
 });
 
@@ -376,10 +418,40 @@ exports.protectOrApiKey = asyncHandler(async (req, res, next) => {
 
 exports.allowedTo = (...roles) =>
   asyncHandler(async (req, res, next) => {
-    if (!req.user || !roles.includes(req.user.role)) {
+    if (!req.user) {
       return next(new ApiError("You are not allowed to access this route", 403));
     }
-    next();
+
+    // Tenant-scoped authorization: if a store owner/admin is operating inside their OWN tenant, grant access
+    const tenantRole = req.tenantRole;
+    const isAdminOnlyRoute = !roles.includes("user");
+
+    if (isAdminOnlyRoute && req.tenantId) {
+      const membershipCount = await prisma.raw.tenantMembership.count({
+        where: { userId: req.user.id },
+      });
+      // Prevent cross-tenant admin spoofing: if user belongs to specific tenants, they MUST hold an admin/owner/manager role in THIS tenant!
+      if (membershipCount > 0) {
+        const tenantAllows =
+          (roles.includes("admin") && (tenantRole === "owner" || tenantRole === "admin")) ||
+          (roles.includes("manager") && (tenantRole === "owner" || tenantRole === "admin" || tenantRole === "manager"));
+        if (!tenantAllows) {
+          return next(new ApiError("You are not allowed to access this route in this tenant", 403));
+        }
+        return next();
+      }
+    }
+
+    if (
+      roles.includes(req.user.role) ||
+      (tenantRole &&
+        ((roles.includes("admin") && (tenantRole === "owner" || tenantRole === "admin")) ||
+          (roles.includes("manager") && ["owner", "admin", "manager"].includes(tenantRole))))
+    ) {
+      return next();
+    }
+
+    return next(new ApiError("You are not allowed to access this route", 403));
   });
 
 // ─── PASSWORD RESET FLOW (Hardened) ──────────────────────────────────────────

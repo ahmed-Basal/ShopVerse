@@ -16,7 +16,9 @@
     "db:studio": "prisma studio",
     "db:seed": "node utils/dummyData/seeder.js -i",
     "db:destroy": "node utils/dummyData/seeder.js -d",
-    "db:reset": "node utils/dummyData/seeder.js -r"
+    "db:reset": "node utils/dummyData/seeder.js -r",
+    "db:rls": "node prisma/applyRls.js",
+    "arch:check": "node scripts/run-wa-checks.js"
   },
   "keywords": [
     "ecommerce",

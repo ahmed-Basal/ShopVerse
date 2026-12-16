@@ -1,0 +1,42 @@
+# ShopVerse Multi-Tenant SaaS + B2B Organizations Tenancy Model
+# Verified via: wa check run multi-tenancy-architecture tenant-scope-check -- --model architecture/tenancy-model.yaml
+tenant_context: verified-token-claim:tid
+tiers:
+  - name: free
+    model: pool
+    data_isolation: row_level_security
+    noisy_neighbour:
+      rate_limit_rps: 20
+      quotas:
+        max_products: 25
+        max_staff: 2
+        max_organizations: 1
+        max_orders_per_month: 100
+        storage_gb: 1
+      per_tenant_metrics: true
+  - name: pro
+    model: pool
+    data_isolation: row_level_security
+    noisy_neighbour:
+      rate_limit_rps: 100
+      quotas:
+        max_products: 500
+        max_staff: 15
+        max_organizations: 25
+        max_orders_per_month: 5000
+        storage_gb: 25
+      per_tenant_metrics: true
+  - name: enterprise
+    model: bridge
+    components:
+      compute: pool
+      database: silo
+    noisy_neighbour:
+      rate_limit_rps: 500
+      quotas:
+        max_products: 50000
+        max_staff: 500
+        max_organizations: 1000
+        max_orders_per_month: 500000
+        storage_gb: 500
+      per_tenant_metrics: true

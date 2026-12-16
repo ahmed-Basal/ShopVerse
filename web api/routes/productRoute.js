@@ -20,9 +20,18 @@ const {
 } = require("../services/productService");
 
 const authService = require("../services/authService");
+const { getContainer } = require("../src/bootstrap");
 const reviewsRoute = require("./reviewRoute");
 
 const router = express.Router();
+
+const enforceProductQuota = (req, res, next) => {
+  const container = getContainer();
+  if (container?.guards?.enforceProductQuota) {
+    return container.guards.enforceProductQuota(req, res, next);
+  }
+  return next();
+};
 
 router.use("/:productId/reviews", reviewsRoute);
 
@@ -35,6 +44,7 @@ router
     uploadProductImages,
     normalizeProductBody,
     createProductValidator,
+    enforceProductQuota,
     resizeProductImages,
     createProduct
   );

@@ -1,0 +1,36 @@
+# Clean Architecture Layer Dependency Rules for ShopVerse Modular Monolith
+# Verified via: wa check run clean-architecture layer-rules -- architecture/layer-rules.yaml
+root: ..
+layers:
+  - name: domain
+    paths: ["src/modules/*/domain/**"]
+    allow: [domain, shared-kernel]
+  - name: application
+    paths: ["src/modules/*/application/**"]
+    allow: [application, domain, shared-kernel, api]
+  - name: api
+    paths: ["src/modules/*/api/**"]
+    allow: [api, application, shared-kernel]
+  - name: infrastructure
+    paths: ["src/modules/*/infrastructure/**"]
+    allow: [infrastructure, application, domain, shared-kernel, shared-platform, api]
+  - name: interface
+    paths: ["src/modules/*/interface/**"]
+    allow: [interface, application, shared-kernel, shared-platform, api]
+  - name: shared-kernel
+    paths: ["src/shared/kernel/**"]
+    allow: []
+  - name: shared-platform
+    paths: ["src/shared/platform/**"]
+    allow: [shared-kernel]
+forbid:
+  - from: ["src/modules/*/api/**"]
+    to: ["src/modules/*/domain/**"]
+    message: "Public module API/DTO must not directly expose internal domain entities"
+framework_imports:
+  - "@prisma/client"
+  - prisma
+  - express
+  - stripe
+  - ioredis
+  - bullmq

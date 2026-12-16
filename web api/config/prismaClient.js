@@ -1,17 +1,8 @@
-const { PrismaClient } = require("@prisma/client");
+const { tenantPrisma, rawPrisma, withTenantRls } = require("../src/shared/platform/prisma");
 
-// Singleton pattern to avoid creating multiple Prisma instances in development
-let prisma;
+// Export tenant-scoped Prisma client as default so every existing service & route
+// automatically enforces tenant isolation via AsyncLocalStorage TenantContext.
+tenantPrisma.raw = rawPrisma;
+tenantPrisma.withTenantRls = withTenantRls;
 
-if (process.env.NODE_ENV === "production") {
-  prisma = new PrismaClient();
-} else {
-  if (!global.__prisma) {
-    global.__prisma = new PrismaClient({
-      log: ["error"],
-    });
-  }
-  prisma = global.__prisma;
-}
-
-module.exports = prisma;
+module.exports = tenantPrisma;

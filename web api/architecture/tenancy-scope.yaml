@@ -1,0 +1,53 @@
+# Tenant-scoped tables enforced by PostgreSQL Row-Level Security (RLS) and Prisma Tenant Extension
+# Verified via: wa check run multi-tenancy-architecture tenant-scope-check -- --config architecture/tenancy-scope.yaml src/ prisma/
+tenant_column: tenant_id
+tables:
+  - name: tenant_memberships
+    rls: true
+  - name: subscriptions
+    rls: true
+  - name: organizations
+    rls: true
+  - name: organization_members
+    rls: true
+  - name: categories
+    rls: true
+  - name: subcategories
+    rls: true
+  - name: brands
+    rls: true
+  - name: products
+    rls: true
+  - name: product_variants
+    rls: true
+  - name: reviews
+    rls: true
+  - name: coupons
+    rls: true
+  - name: coupon_redemptions
+    rls: true
+  - name: carts
+    rls: true
+  - name: cart_items
+    rls: true
+  - name: inventory_reservations
+    rls: true
+  - name: orders
+    rls: true
+  - name: order_items
+    rls: true
+  - name: wishlist_items
+    rls: true
+  - name: api_keys
+    rls: true
+  - name: notifications
+    rls: true
+  - name: audit_logs
+    rls: true
+global_tables:
+  - tenants
+  - plans
+  - users
+  - refresh_tokens
+  - addresses
+  - stripe_webhook_events

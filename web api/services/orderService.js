@@ -11,6 +11,11 @@ const { enqueueEmail } = require("../utils/emailQueue");
 const notificationService = require("./notificationService");
 const { logAudit } = require("./auditLogService");
 
+const { getContainer } = require("../src/bootstrap");
+const { getCurrentTenantId, runWithTenant } = require("../src/shared/kernel/tenantContext");
+const { toCents } = require("../src/shared/kernel/money");
+const { isStripeConfigured, buildIdempotencyKey } = require("../src/shared/platform/stripeClient");
+
 const getStripe = () => stripeFactory(process.env.STRIPE_SECRET || "");
 
 const CURRENCY = (process.env.CURRENCY || "USD").toUpperCase();
@@ -124,7 +129,7 @@ async function calculateOrderBreakdown(cart, userId, db = prisma) {
   };
 }
 
-// Atomic inventory deduction & order creation inside prisma.$transaction
+// Atomic inventory deduction & order creation inside prisma.$transaction (Tenant + B2B Org aware)
 async function executeAtomicOrder({
   cartId,
   userId,
@@ -133,7 +138,17 @@ async function executeAtomicOrder({
   isPaid = false,
   stripeSessionId = null,
   paymentIntentId = null,
+  organizationId = null,
+  poNumber = null,
 }) {
+  const activeTenantId = getCurrentTenantId();
+  const container = getContainer();
+
+  // Enforce SaaS monthly order quota before placing order
+  if (activeTenantId && container?.apis?.tenancy) {
+    await container.apis.tenancy.checkQuota(activeTenantId, "ordersPerMonth");
+  }
+
   return prisma.$transaction(async (tx) => {
     // Idempotency guard for Stripe webhooks
     if (stripeSessionId) {
@@ -147,8 +162,8 @@ async function executeAtomicOrder({
       if (existing) return { order: existing, deduplicated: true, lowStockProducts: [] };
     }
 
-    const cart = await tx.cart.findUnique({
-      where: { id: cartId },
+    const cart = await tx.cart.findFirst({
+      where: { id: cartId, ...(activeTenantId ? { tenantId: activeTenantId } : {}) },
       include: {
         coupon: true,
         user: { select: { id: true, name: true, email: true } },
@@ -163,15 +178,29 @@ async function executeAtomicOrder({
       throw new ApiError("Your cart is empty", 400);
     }
 
+    const tenantId = cart.tenantId || activeTenantId;
     const ownerId = cart.userId;
     const breakdown = await calculateOrderBreakdown(cart, ownerId, tx);
+    const totalOrderCents = toCents(breakdown.totalOrderPrice);
+
+    // Optional B2B Organization budget & approval check
+    let approvalStatus = "not_required";
+    if (organizationId && container?.apis?.organizations) {
+      const b2bCheck = await container.apis.organizations.validateOrderForOrganization({
+        tenantId,
+        organizationId,
+        userId: ownerId,
+        orderTotalCents: totalOrderCents,
+      });
+      approvalStatus = b2bCheck.approvalStatus;
+    }
 
     // Atomic conditional stock decrements (prevents negative inventory & overselling)
     const lowStockProducts = [];
     for (const { item } of breakdown.pricedItems) {
       if (item.variantId) {
         const varResult = await tx.productVariant.updateMany({
-          where: { id: item.variantId, quantity: { gte: item.quantity } },
+          where: { id: item.variantId, tenantId, quantity: { gte: item.quantity } },
           data: { quantity: { decrement: item.quantity } },
         });
         if (varResult.count === 0) {
@@ -183,7 +212,7 @@ async function executeAtomicOrder({
       }
 
       const prodResult = await tx.product.updateMany({
-        where: { id: item.productId, quantity: { gte: item.quantity } },
+        where: { id: item.productId, tenantId, quantity: { gte: item.quantity } },
         data: {
           quantity: { decrement: item.quantity },
           sold: { increment: item.quantity },
@@ -196,8 +225,8 @@ async function executeAtomicOrder({
         );
       }
 
-      const updatedProd = await tx.product.findUnique({
-        where: { id: item.productId },
+      const updatedProd = await tx.product.findFirst({
+        where: { id: item.productId, tenantId },
         select: { id: true, title: true, quantity: true },
       });
       if (updatedProd && updatedProd.quantity <= LOW_STOCK_THRESHOLD) {
@@ -207,8 +236,12 @@ async function executeAtomicOrder({
 
     const order = await tx.order.create({
       data: {
+        tenantId,
         orderNumber: generateOrderNumber(),
         userId: ownerId,
+        organizationId: organizationId || null,
+        poNumber: poNumber || null,
+        approvalStatus,
         customerName: cart.user?.name || null,
         customerEmail: cart.user?.email || null,
         shippingDetails: shippingAddress?.details || null,
@@ -219,16 +252,18 @@ async function executeAtomicOrder({
         shippingPrice: breakdown.shippingPrice,
         discountAmount: breakdown.discountAmount,
         totalOrderPrice: breakdown.totalOrderPrice,
+        totalOrderCents,
         currency: CURRENCY,
         couponId: breakdown.couponDoc?.id || null,
         paymentMethodType,
-        status: isPaid ? "confirmed" : "pending",
+        status: approvalStatus === "pending_approval" ? "pending" : isPaid ? "confirmed" : "pending",
         isPaid,
         paidAt: isPaid ? new Date() : null,
         stripeSessionId,
         paymentIntentId,
         orderItems: {
           create: breakdown.pricedItems.map(({ item, unitPrice }) => ({
+            tenantId,
             productId: item.productId,
             variantId: item.variantId || null,
             productTitle: item.product?.title || "Product",
@@ -247,6 +282,13 @@ async function executeAtomicOrder({
       },
     });
 
+    if (organizationId) {
+      await tx.organization.updateMany({
+        where: { id: organizationId, tenantId },
+        data: { spentThisMonthCents: { increment: totalOrderCents } },
+      });
+    }
+
     if (breakdown.couponDoc) {
       await tx.coupon.update({
         where: { id: breakdown.couponDoc.id },
@@ -254,6 +296,7 @@ async function executeAtomicOrder({
       });
       await tx.couponRedemption.create({
         data: {
+          tenantId,
           couponId: breakdown.couponDoc.id,
           userId: ownerId,
           orderId: order.id,
@@ -268,57 +311,67 @@ async function executeAtomicOrder({
 }
 
 async function postOrderSideEffects(order, lowStockProducts = []) {
-  if (order.userId) {
-    await notificationService.createAndBroadcastNotification({
-      userId: order.userId,
-      type: "order_confirmed",
-      title: "Order Confirmed",
-      message: `Order ${order.orderNumber} (${order.currency} ${order.totalOrderPrice.toFixed(2)}) has been placed.`,
-      link: `/orders/${order.id}`,
-    });
-  }
+  const exec = async () => {
+    if (order.userId) {
+      await notificationService.createAndBroadcastNotification({
+        userId: order.userId,
+        type: "order_confirmed",
+        title: "Order Confirmed",
+        message: `Order ${order.orderNumber} (${order.currency} ${order.totalOrderPrice.toFixed(2)}) has been placed.`,
+        link: `/orders/${order.id}`,
+      });
+    }
 
-  await notificationService.notifyAdmins({
-    type: "new_order",
-    title: "New Order Received",
-    message: `${order.customerName || "Customer"} placed order ${order.orderNumber} ($${order.totalOrderPrice.toFixed(2)}).`,
-    link: "/dashboard/orders",
-  });
-
-  if (lowStockProducts.length > 0) {
     await notificationService.notifyAdmins({
-      type: "low_stock",
-      title: "Low Stock Alert",
-      message: lowStockProducts.map((p) => `${p.title} (${p.quantity} left)`).join(", "),
-      link: "/dashboard/products",
+      type: "new_order",
+      title: "New Order Received",
+      message: `${order.customerName || "Customer"} placed order ${order.orderNumber} ($${order.totalOrderPrice.toFixed(2)}).`,
+      link: "/dashboard/orders",
     });
-  }
 
-  if (order.customerEmail) {
-    await enqueueEmail({
-      type: "ORDER_CONFIRMATION_EMAIL",
-      to: order.customerEmail,
-      subject: `ShopVerse Order Confirmation — ${order.orderNumber}`,
-      data: {
-        orderId: order.id,
-        orderNumber: order.orderNumber,
-        amount: order.totalOrderPrice.toFixed(2),
-        currency: order.currency,
-        paymentMethod: order.paymentMethodType,
-      },
-      userId: order.userId,
-    });
+    if (lowStockProducts.length > 0) {
+      await notificationService.notifyAdmins({
+        type: "low_stock",
+        title: "Low Stock Alert",
+        message: lowStockProducts.map((p) => `${p.title} (${p.quantity} left)`).join(", "),
+        link: "/dashboard/products",
+      });
+    }
+
+    if (order.customerEmail) {
+      await enqueueEmail({
+        type: "ORDER_CONFIRMATION_EMAIL",
+        to: order.customerEmail,
+        subject: `ShopVerse Order Confirmation — ${order.orderNumber}`,
+        data: {
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          amount: order.totalOrderPrice.toFixed(2),
+          currency: order.currency,
+          paymentMethod: order.paymentMethodType,
+        },
+        userId: order.userId,
+      });
+    }
+  };
+
+  if (!getCurrentTenantId() && order.tenantId) {
+    return runWithTenant({ tenantId: order.tenantId }, exec);
   }
+  return exec();
 }
 
-// ─── CREATE CASH ORDER ───────────────────────────────────────────────────────
+// ─── CREATE CASH / B2B INVOICE ORDER ─────────────────────────────────────────
 exports.createCashOrder = asyncHandler(async (req, res) => {
+  const paymentMethodType = req.body.paymentMethodType === "invoice" ? "invoice" : "cash";
   const { order, lowStockProducts } = await executeAtomicOrder({
     cartId: req.params.cartId,
     userId: req.user.id,
     shippingAddress: req.body.shippingAddress || {},
-    paymentMethodType: "cash",
+    paymentMethodType,
     isPaid: false,
+    organizationId: req.body.organizationId || null,
+    poNumber: req.body.poNumber || null,
   });
 
   await postOrderSideEffects(order, lowStockProducts);
@@ -551,7 +604,7 @@ exports.cancelOrder = asyncHandler(async (req, res, next) => {
   res.status(200).json({ status: "success", data: formatOrder(cancelled) });
 });
 
-// ─── REFUND ORDER (Admin + Stripe Refund + Stock Restoration) ────────────────
+// ─── REFUND ORDER (Admin + Idempotent Stripe Refund + Conditional Atomic Stock Restoration) ─
 exports.refundOrder = asyncHandler(async (req, res, next) => {
   const existing = await prisma.order.findUnique({
     where: { id: req.params.id },
@@ -565,18 +618,39 @@ exports.refundOrder = asyncHandler(async (req, res, next) => {
     return next(new ApiError("Order has already been refunded", 400));
   }
 
-  if (existing.paymentMethodType === "card" && existing.paymentIntentId && process.env.STRIPE_SECRET) {
-    await getStripe().refunds.create({ payment_intent: existing.paymentIntentId });
+  // Call Stripe with deterministic idempotency key so retries never double-refund
+  if (existing.paymentMethodType === "card" && existing.paymentIntentId && isStripeConfigured()) {
+    await getStripe().refunds.create(
+      { payment_intent: existing.paymentIntentId },
+      { idempotencyKey: buildIdempotencyKey("order_refund", existing.id) }
+    );
   }
 
   const refunded = await prisma.$transaction(async (tx) => {
+    // Conditional atomic update guards against concurrent refund races
+    const claimed = await tx.order.updateMany({
+      where: { id: existing.id, status: { not: "refunded" } },
+      data: { status: "refunded", refundedAt: new Date() },
+    });
+    if (claimed.count === 0) {
+      throw new ApiError("Order has already been refunded", 409);
+    }
+
     await restoreOrderStock(tx, existing.orderItems);
-    return tx.order.update({
+
+    if (existing.organizationId) {
+      const org = await tx.organization.findFirst({ where: { id: existing.organizationId } });
+      if (org) {
+        const releaseCents = existing.totalOrderCents || toCents(existing.totalOrderPrice);
+        await tx.organization.update({
+          where: { id: org.id },
+          data: { spentThisMonthCents: Math.max(0, org.spentThisMonthCents - releaseCents) },
+        });
+      }
+    }
+
+    return tx.order.findUnique({
       where: { id: existing.id },
-      data: {
-        status: "refunded",
-        refundedAt: new Date(),
-      },
       include: {
         user: { select: { id: true, name: true, email: true, phone: true } },
         orderItems: { include: { product: { select: { id: true, title: true, imageCover: true } } } },
@@ -651,9 +725,9 @@ exports.updateOrderToDelivered = asyncHandler(async (req, res, next) => {
   res.status(200).json({ status: "success", data: formatOrder(order) });
 });
 
-// ─── STRIPE CHECKOUT SESSION (POST only, USD, dynamic FRONTEND_URL, postalCode) ─
+// ─── STRIPE CHECKOUT SESSION (Inventory Reservation + Idempotency + Tenant & B2B Metadata) ─
 exports.checkoutSession = asyncHandler(async (req, res, next) => {
-  if (!process.env.STRIPE_SECRET || process.env.STRIPE_SECRET.includes("your_")) {
+  if (!isStripeConfigured()) {
     return next(
       new ApiError(
         "Stripe checkout is not configured in this environment. Please use Cash on Delivery.",
@@ -662,38 +736,25 @@ exports.checkoutSession = asyncHandler(async (req, res, next) => {
     );
   }
 
-  const cart = await prisma.cart.findUnique({
-    where: { id: req.params.cartId },
-    include: {
-      coupon: true,
-      cartItems: { include: { product: true, variant: true } },
-    },
+  const container = getContainer();
+  const reserved = await container.apis.commerce.reserveCartForStripeCheckout({
+    tenantId: req.tenantId,
+    cartId: req.params.cartId,
+    userId: req.user.id,
+    shippingAddress: req.body.shippingAddress || {},
+    organizationId: req.body.organizationId || null,
+    poNumber: req.body.poNumber || null,
   });
-  if (!cart || cart.userId !== req.user.id) {
-    return next(new ApiError(`There is no such cart with id ${req.params.cartId}`, 404));
-  }
-  if (!cart.cartItems || cart.cartItems.length === 0) {
-    return next(new ApiError("Your cart is empty", 400));
-  }
 
-  // Pre-verify stock before opening Stripe session
-  for (const item of cart.cartItems) {
-    const avail = item.variant ? item.variant.quantity : item.product?.quantity ?? 0;
-    if (item.quantity > avail) {
-      return next(
-        new ApiError(`Insufficient stock for "${item.product?.title}" (${avail} left)`, 409)
-      );
-    }
-  }
-
-  const breakdown = await calculateOrderBreakdown(cart, req.user.id);
+  const { breakdown, reservations } = reserved;
+  const reservationIds = reservations.map((r) => r.id);
   const discountRatio =
-    breakdown.subtotal > 0 ? breakdown.discountedSubtotal / breakdown.subtotal : 0;
+    breakdown.subtotalCents > 0 ? breakdown.discountedSubtotalCents / breakdown.subtotalCents : 0;
 
-  const line_items = breakdown.pricedItems.map(({ item, unitPrice }) => ({
+  const line_items = breakdown.pricedItems.map(({ item, unitPriceCents }) => ({
     price_data: {
       currency: CURRENCY.toLowerCase(),
-      unit_amount: Math.max(0, Math.round(unitPrice * discountRatio * 100)),
+      unit_amount: Math.max(0, Math.round(unitPriceCents * discountRatio)),
       product_data: {
         name: item.product?.title || "Product",
         description: [item.color, item.size, item.storage].filter(Boolean).join(" / ") || undefined,
@@ -702,22 +763,22 @@ exports.checkoutSession = asyncHandler(async (req, res, next) => {
     quantity: item.quantity,
   }));
 
-  if (breakdown.shippingPrice > 0) {
+  if (breakdown.shippingCents > 0) {
     line_items.push({
       price_data: {
         currency: CURRENCY.toLowerCase(),
-        unit_amount: Math.round(breakdown.shippingPrice * 100),
+        unit_amount: breakdown.shippingCents,
         product_data: { name: "Standard Shipping" },
       },
       quantity: 1,
     });
   }
 
-  if (breakdown.taxPrice > 0) {
+  if (breakdown.taxCents > 0) {
     line_items.push({
       price_data: {
         currency: CURRENCY.toLowerCase(),
-        unit_amount: Math.round(breakdown.taxPrice * 100),
+        unit_amount: breakdown.taxCents,
         product_data: { name: "Estimated Tax" },
       },
       quantity: 1,
@@ -727,23 +788,41 @@ exports.checkoutSession = asyncHandler(async (req, res, next) => {
   const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:4200").replace(/\/$/, "");
   let session;
   try {
-    session = await getStripe().checkout.sessions.create({
-      line_items,
-      mode: "payment",
-      success_url: `${frontendUrl}/orders?stripe=true&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${frontendUrl}/cart`,
-      customer_email: req.user.email,
-      client_reference_id: req.params.cartId,
-      metadata: {
-        userId: req.user.id,
-        details: req.body.shippingAddress?.details || "",
-        phone: req.body.shippingAddress?.phone || "",
-        city: req.body.shippingAddress?.city || "",
-        postalCode: req.body.shippingAddress?.postalCode || "",
+    session = await getStripe().checkout.sessions.create(
+      {
+        line_items,
+        mode: "payment",
+        success_url: `${frontendUrl}/orders?stripe=true&session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${frontendUrl}/cart`,
+        customer_email: req.user.email,
+        client_reference_id: req.params.cartId,
+        expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
+        metadata: {
+          tenantId: req.tenantId || "",
+          tenantSlug: req.tenantSlug || "",
+          userId: req.user.id,
+          organizationId: req.body.organizationId || "",
+          poNumber: req.body.poNumber || "",
+          details: req.body.shippingAddress?.details || "",
+          phone: req.body.shippingAddress?.phone || "",
+          city: req.body.shippingAddress?.city || "",
+          postalCode: req.body.shippingAddress?.postalCode || "",
+        },
       },
-    });
+      {
+        idempotencyKey: buildIdempotencyKey(
+          "storefront_checkout",
+          req.params.cartId,
+          String(Math.floor(Date.now() / 15000))
+        ),
+      }
+    );
+
+    await container.apis.commerce.bindSessionToReservations(reservationIds, session.id);
   } catch (err) {
-    logger.error({ err: err.message }, "Stripe session creation failed");
+    // Release held inventory immediately if Stripe Checkout creation fails!
+    await container.apis.commerce.releaseReservationsByIds(req.tenantId, reservationIds);
+    logger.error({ err: err.message }, "Stripe session creation failed — reservations released");
     return next(
       new ApiError("Stripe checkout is unavailable right now. Please use Cash on Delivery.", 503)
     );
@@ -821,3 +900,4 @@ exports.webhookCheckout = asyncHandler(async (req, res) => {
 });
 
 exports.executeAtomicOrder = executeAtomicOrder;
+exports.postOrderSideEffects = postOrderSideEffects;

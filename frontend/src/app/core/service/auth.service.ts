@@ -140,13 +140,24 @@ export class AuthService {
     return typeof window !== 'undefined' ? localStorage.getItem('userRole') || 'user' : 'user';
   }
 
+  getTenantRole(): string {
+    return typeof window !== 'undefined' ? localStorage.getItem('tenantRole') || '' : '';
+  }
+
   isAdmin(): boolean {
     const role = this.getUserRole();
-    return role === 'admin' || role === 'manager';
+    const tRole = this.getTenantRole();
+    return (
+      role === 'admin' ||
+      role === 'manager' ||
+      tRole === 'owner' ||
+      tRole === 'admin' ||
+      tRole === 'manager'
+    );
   }
 
   isSuperAdmin(): boolean {
-    return this.getUserRole() === 'admin';
+    return this.getUserRole() === 'admin' || this.getTenantRole() === 'owner';
   }
 
   // Persist password-reset state in sessionStorage so refresh does not break flow
@@ -190,6 +201,7 @@ export class AuthService {
       localStorage.removeItem('token');
       localStorage.removeItem('username');
       localStorage.removeItem('userRole');
+      localStorage.removeItem('tenantRole');
       localStorage.removeItem('userId');
       localStorage.removeItem('cartState');
       sessionStorage.removeItem('sv_reset_email');

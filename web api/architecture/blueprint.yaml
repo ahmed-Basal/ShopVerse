@@ -1,0 +1,36 @@
+schema_version: 1
+root: ..
+blueprint: modular-monolith
+module_api: api-folder
+layer_layout: in-module
+dto_policy: boundary-specific
+repository_ports: domain
+edge_adapter: interface
+shared_style: kernel-and-platform
+shared_paths:
+  - src/shared/kernel
+  - src/shared/platform
+composition_root: src/bootstrap
+data_ownership: true
+modules:
+  - name: tenancy
+    path: src/modules/tenancy
+    owns: [tenancy]
+  - name: billing
+    path: src/modules/billing
+    owns: [billing]
+  - name: identity
+    path: src/modules/identity
+    owns: [identity]
+  - name: catalog
+    path: src/modules/catalog
+    owns: [catalog]
+  - name: commerce
+    path: src/modules/commerce
+    owns: [commerce]
+  - name: organizations
+    path: src/modules/organizations
+    owns: [organizations]
+  - name: governance
+    path: src/modules/governance
+    owns: [governance]

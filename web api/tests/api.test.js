@@ -195,14 +195,16 @@ describe("ShopVerse API — Security, Auth, Commerce Concurrency & Ops Suite", (
 
   // ── 4. Atomic Inventory Concurrency, IDOR Fix & Cancellation Stock Restore ─
   it("prevents overselling under concurrent checkouts, blocks order IDOR, and restores stock on cancel", async () => {
+    const defaultTenant = await prisma.raw.tenant.findUnique({ where: { slug: "shopverse" } });
     const cat = await prisma.category.create({
-      data: { name: `TestCat-${stamp}`, slug: `testcat-${stamp}` },
+      data: { tenantId: defaultTenant.id, name: `TestCat-${stamp}`, slug: `testcat-${stamp}` },
     });
     createdCategoryId = cat.id;
 
     // Create a product with ONLY 1 unit in stock
     const prod = await prisma.product.create({
       data: {
+        tenantId: defaultTenant.id,
         title: `Last Unit Product ${stamp}`,
         slug: `last-unit-${stamp}`,
         description: "Concurrency test item with single stock unit",

@@ -12,10 +12,15 @@ const getJwtSecret = () => {
   return secret;
 };
 
-const createToken = (userId) =>
-  jwt.sign({ userId }, getJwtSecret(), {
+// Issues JWT carrying userId + verified tenant claim (tid) + tenantRole
+const createToken = (userId, tenantId = null, tenantRole = null) => {
+  const payload = { userId };
+  if (tenantId) payload.tid = tenantId;
+  if (tenantRole) payload.tenantRole = tenantRole;
+  return jwt.sign(payload, getJwtSecret(), {
     expiresIn: process.env.JWT_ACCESS_EXPIRE_TIME || "15m",
   });
+};
 
 const hashToken = (rawToken) =>
   crypto.createHash("sha256").update(String(rawToken)).digest("hex");

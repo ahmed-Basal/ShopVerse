@@ -96,7 +96,7 @@ const formatCartResponse = (cart) => {
 
 // Re-sync live unit prices for all items in cart and re-compute coupon discount if attached
 async function syncAndRecalculateCart(userId) {
-  const cart = await prisma.cart.findUnique({
+  const cart = await prisma.cart.findFirst({
     where: { userId },
     include: cartInclude,
   });
@@ -132,7 +132,7 @@ async function syncAndRecalculateCart(userId) {
   }
 
   return prisma.cart.update({
-    where: { userId },
+    where: { id: cart.id },
     data: {
       totalCartPrice: total,
       couponId: validCouponId,
@@ -166,7 +166,7 @@ exports.addProductToCart = asyncHandler(async (req, res, next) => {
   const itemPrice = getLiveUnitPrice(product, variant);
   const resolvedColor = color || variant?.color || null;
 
-  let cart = await prisma.cart.findUnique({
+  let cart = await prisma.cart.findFirst({
     where: { userId: req.user.id },
     include: { cartItems: true },
   });
@@ -264,7 +264,7 @@ exports.getLoggedUserCart = asyncHandler(async (req, res) => {
 exports.removeSpecificCartItem = asyncHandler(async (req, res, next) => {
   const { itemId } = req.params;
 
-  const cart = await prisma.cart.findUnique({
+  const cart = await prisma.cart.findFirst({
     where: { userId: req.user.id },
     include: { cartItems: true },
   });
@@ -297,10 +297,10 @@ exports.removeSpecificCartItem = asyncHandler(async (req, res, next) => {
 });
 
 exports.clearCart = asyncHandler(async (req, res) => {
-  const cart = await prisma.cart.findUnique({ where: { userId: req.user.id } });
+  const cart = await prisma.cart.findFirst({ where: { userId: req.user.id } });
   if (cart) {
     await prisma.cartItem.deleteMany({ where: { cartId: cart.id } });
-    await prisma.cart.delete({ where: { userId: req.user.id } });
+    await prisma.cart.delete({ where: { id: cart.id } });
   }
   res.status(204).send();
 });
@@ -312,7 +312,7 @@ exports.updateCartItemQuantity = asyncHandler(async (req, res, next) => {
   }
   const { itemId } = req.params;
 
-  const cart = await prisma.cart.findUnique({
+  const cart = await prisma.cart.findFirst({
     where: { userId: req.user.id },
     include: { cartItems: { include: { product: true, variant: true } } },
   });
@@ -361,7 +361,7 @@ exports.applyCoupon = asyncHandler(async (req, res, next) => {
   );
 
   const finalCart = await prisma.cart.update({
-    where: { userId: req.user.id },
+    where: { id: synced.id },
     data: {
       couponId: coupon.id,
       totalPriceAfterDiscount: totalAfterDiscount,

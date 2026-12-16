@@ -18,12 +18,12 @@
   border-radius: 16px;
   width: 100%;
   max-width: 520px;
-  max-height: calc(100dvh - 24px);
+  max-height: calc(100dvh - 32px);
   display: flex;
   flex-direction: column;
   box-shadow: 0 24px 48px rgba(22, 24, 29, 0.16);
   overflow: hidden;
-  animation: slideUp 0.25s ease-out forwards;
+  animation: slideUp 0.12s ease-out forwards;
 }
 
 .modal-header {

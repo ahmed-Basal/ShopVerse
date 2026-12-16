@@ -4,19 +4,24 @@ const dotenv = require("dotenv");
 require("colors");
 
 dotenv.config({ path: path.join(__dirname, "../../.env") });
-const prisma = require("../../config/prismaClient");
+const { PrismaClient } = require("@prisma/client");
+
+// Seeder uses raw unscoped Prisma client directly so it can populate multiple tenants cleanly
+const prisma = new PrismaClient();
 
 // ─────────────────────────────────────────────────────────────
-// 1. DESTROY DATA
+// 1. DESTROY DATA (respects FK dependency order)
 // ─────────────────────────────────────────────────────────────
 const destroyData = async () => {
   try {
     console.log("Cleaning database tables...".yellow);
 
+    await prisma.stripeWebhookEvent.deleteMany();
     await prisma.auditLog.deleteMany();
     await prisma.notification.deleteMany();
     await prisma.couponRedemption.deleteMany();
     await prisma.refreshToken.deleteMany();
+    await prisma.inventoryReservation.deleteMany();
     await prisma.cartItem.deleteMany();
     await prisma.cart.deleteMany();
     await prisma.orderItem.deleteMany();
@@ -32,6 +37,12 @@ const destroyData = async () => {
     await prisma.category.deleteMany();
     await prisma.brand.deleteMany();
     await prisma.coupon.deleteMany();
+    await prisma.organizationMember.deleteMany();
+    await prisma.organization.deleteMany();
+    await prisma.tenantMembership.deleteMany();
+    await prisma.subscription.deleteMany();
+    await prisma.tenant.deleteMany();
+    await prisma.plan.deleteMany();
     await prisma.user.deleteMany();
 
     console.log("All previous data wiped cleanly!".red.inverse);
@@ -48,16 +59,151 @@ const destroyData = async () => {
 };
 
 // ─────────────────────────────────────────────────────────────
-// 2. INSERT NESTED SEED DATA (USD Pricing + Variants + Verified Users)
+// 2. INSERT MULTI-TENANT SAAS + B2B SEED DATA
 // ─────────────────────────────────────────────────────────────
 const insertData = async () => {
   try {
-    console.log("Starting nested database seeding...".cyan.bold);
+    console.log("Starting Multi-Tenant SaaS + B2B database seeding...".cyan.bold);
 
-    // 1. Users (Pre-verified for demo & E2E)
+    // 0. SaaS Plans (Free, Pro, Enterprise)
+    const freePlan = await prisma.plan.create({
+      data: {
+        code: "free",
+        name: "Starter Free",
+        description: "Launch your first storefront with pooled isolation and essential commerce tools.",
+        priceMonthlyCents: 0,
+        priceYearlyCents: 0,
+        maxProducts: 25,
+        maxStaff: 2,
+        maxOrganizations: 1,
+        maxOrdersPerMonth: 100,
+        customDomainEnabled: false,
+        b2bEnabled: false,
+        analyticsEnabled: false,
+        rateLimitRps: 20,
+        features: [
+          "Up to 25 products",
+          "2 team seats",
+          "100 orders/month",
+          "Row-Level Security isolation",
+          "Stripe Checkout & COD",
+        ],
+      },
+    });
+
+    const proPlan = await prisma.plan.create({
+      data: {
+        code: "pro",
+        name: "Growth Pro",
+        description: "Scale multi-store commerce with B2B organization workspaces, approval workflows, and analytics.",
+        priceMonthlyCents: 4900,
+        priceYearlyCents: 47000,
+        maxProducts: 500,
+        maxStaff: 15,
+        maxOrganizations: 25,
+        maxOrdersPerMonth: 5000,
+        customDomainEnabled: true,
+        b2bEnabled: true,
+        analyticsEnabled: true,
+        rateLimitRps: 100,
+        features: [
+          "Up to 500 products",
+          "15 team seats",
+          "25 B2B client organizations with budgets & approvals",
+          "5,000 orders/month",
+          "Custom domain & real-time analytics",
+          "Stripe Billing Portal & Webhooks",
+        ],
+      },
+    });
+
+    await prisma.plan.create({
+      data: {
+        code: "enterprise",
+        name: "Enterprise Bridge",
+        description: "Dedicated database silo bridge option, unlimited B2B workspaces, and priority SLA.",
+        priceMonthlyCents: 19900,
+        priceYearlyCents: 190000,
+        maxProducts: 50000,
+        maxStaff: 500,
+        maxOrganizations: 1000,
+        maxOrdersPerMonth: 500000,
+        customDomainEnabled: true,
+        b2bEnabled: true,
+        analyticsEnabled: true,
+        rateLimitRps: 500,
+        features: [
+          "50,000+ products & 500 staff seats",
+          "Bridge/Silo database isolation option",
+          "1,000 B2B organizations & PO invoicing",
+          "Dedicated rate limits (500 RPS)",
+          "Full audit trails & SLA",
+        ],
+      },
+    });
+
+    console.log("3 SaaS Plans (Free, Pro, Enterprise) seeded.".green);
+
+    // 1. Seed 2 Isolated Tenants
+    const flagshipTenant = await prisma.tenant.create({
+      data: {
+        name: "ShopVerse Flagship",
+        slug: "shopverse",
+        tagline: "Curated Hardware & Editorial Commerce",
+        description: "Flagship multi-tenant storefront powered by ShopVerse SaaS.",
+        primaryColor: "#111827",
+        currency: "USD",
+        isolationTier: "pool",
+        status: "active",
+      },
+    });
+
+    const secondTenant = await prisma.tenant.create({
+      data: {
+        name: "TechVault Studio",
+        slug: "techvault",
+        tagline: "Precision Creator Accessories",
+        description: "Independent second tenant storefront for multi-tenant isolation verification.",
+        primaryColor: "#0f766e",
+        currency: "USD",
+        isolationTier: "pool",
+        status: "active",
+      },
+    });
+
+    // Subscriptions for both tenants
+    const now = Date.now();
+    const dayMs = 24 * 60 * 60 * 1000;
+
+    await prisma.subscription.create({
+      data: {
+        tenantId: flagshipTenant.id,
+        planId: proPlan.id,
+        status: "active",
+        billingInterval: "monthly",
+        currentPeriodStart: new Date(now - 5 * dayMs),
+        currentPeriodEnd: new Date(now + 25 * dayMs),
+      },
+    });
+
+    await prisma.subscription.create({
+      data: {
+        tenantId: secondTenant.id,
+        planId: freePlan.id,
+        status: "active",
+        billingInterval: "monthly",
+        currentPeriodStart: new Date(now - 2 * dayMs),
+        currentPeriodEnd: new Date(now + 28 * dayMs),
+      },
+    });
+
+    console.log("2 Tenants (shopverse [Pro], techvault [Free]) seeded.".green);
+
+    // 2. Users (Pre-verified for demo & E2E)
     const adminPassword = await bcrypt.hash("adminpassword123", 12);
     const managerPassword = await bcrypt.hash("managerpassword123", 12);
     const userPassword = await bcrypt.hash("userpassword123", 12);
+    const vaultPassword = await bcrypt.hash("vaultpassword123", 12);
 
     const adminUser = await prisma.user.create({
       data: {
@@ -72,7 +218,7 @@ const insertData = async () => {
       },
     });
 
-    await prisma.user.create({
+    const managerUser = await prisma.user.create({
       data: {
         name: "Manager User",
         slug: "manager-user",
@@ -96,6 +242,63 @@ const insertData = async () => {
         active: true,
         isEmailVerified: true,
       },
+    });
+
+    const vaultOwner = await prisma.user.create({
+      data: {
+        name: "TechVault Owner",
+        slug: "techvault-owner",
+        email: "owner@techvault.io",
+        phone: "+201009998877",
+        password: vaultPassword,
+        role: "admin",
+        active: true,
+        isEmailVerified: true,
+      },
+    });
+
+    // Tenant Memberships
+    await prisma.tenantMembership.createMany({
+      data: [
+        { tenantId: flagshipTenant.id, userId: adminUser.id, role: "owner" },
+        { tenantId: flagshipTenant.id, userId: managerUser.id, role: "manager" },
+        { tenantId: flagshipTenant.id, userId: standardUser.id, role: "customer" },
+        { tenantId: secondTenant.id, userId: vaultOwner.id, role: "owner" },
+      ],
+    });
+
+    // B2B Organization Workspace inside ShopVerse Flagship
+    const acmeOrg = await prisma.organization.create({
+      data: {
+        tenantId: flagshipTenant.id,
+        name: "Acme Corp Egypt",
+        slug: "acme-corp",
+        taxId: "EG-304-882-910",
+        billingEmail: "procurement@acmecorp.eg",
+        monthlyBudgetCents: 500000, // $5,000/month
+        spentThisMonthCents: 109900, // $1,099 spent
+        approvalThresholdCents: 50000, // Orders > $500 require approval
+        isActive: true,
+      },
+    });
+
+    await prisma.organizationMember.createMany({
+      data: [
+        {
+          tenantId: flagshipTenant.id,
+          organizationId: acmeOrg.id,
+          userId: standardUser.id,
+          role: "org_owner",
+          spendingLimitCents: 250000,
+        },
+        {
+          tenantId: flagshipTenant.id,
+          organizationId: acmeOrg.id,
+          userId: adminUser.id,
+          role: "approver",
+          spendingLimitCents: 500000,
+        },
+      ],
     });
 
     // Saved default address for standard customer
@@ -122,9 +325,10 @@ const insertData = async () => {
       ],
     });
 
-    console.log("Users & sample addresses seeded.".green);
+    console.log("Users, Memberships, B2B Organization & addresses seeded.".green);
 
-    // 2. Categories
+    // 3. Categories (Tenant 1: ShopVerse)
+    const tid = flagshipTenant.id;
     const categoryDefs = [
       { name: "Electronics", slug: "electronics", image: "sv-cat-electronics.jpg" },
       { name: "Mobiles & Tablets", slug: "mobiles", image: "sv-cat-mobiles.jpg" },
@@ -137,11 +341,11 @@ const insertData = async () => {
 
     const categoryMap = {};
     for (const cat of categoryDefs) {
-      const created = await prisma.category.create({ data: cat });
+      const created = await prisma.category.create({ data: { ...cat, tenantId: tid } });
       categoryMap[cat.slug] = created;
     }
 
-    // 3. Subcategories
+    // Subcategories (Tenant 1)
     const subCategoryDefs = [
       {
         name: "Audio & Headphones",
@@ -228,6 +432,7 @@ const insertData = async () => {
       if (parentCategory) {
         const created = await prisma.subCategory.create({
           data: {
+            tenantId: tid,
             name: sub.name,
             slug: sub.slug,
             description: sub.description,
@@ -239,7 +444,7 @@ const insertData = async () => {
       }
     }
 
-    // 4. Brands
+    // 4. Brands (Tenant 1)
     const brandDefs = [
       { name: "Apple", slug: "apple", image: "sv-brand-apple.svg" },
       { name: "Samsung", slug: "samsung", image: "sv-brand-samsung.svg" },
@@ -253,11 +458,11 @@ const insertData = async () => {
 
     const brandMap = {};
     for (const b of brandDefs) {
-      const created = await prisma.brand.create({ data: b });
+      const created = await prisma.brand.create({ data: { ...b, tenantId: tid } });
       brandMap[b.slug] = created;
     }
 
-    // 5. Products (USD Pricing + Optional SKU Variants)
+    // 5. Products (Tenant 1)
     const productCatalog = [
       {
         title: "Apple MacBook Air 13.6-Inch M2 Chip 256GB SSD",
@@ -415,7 +620,7 @@ const insertData = async () => {
         slug: "nike-storm-fit-windproof-puffer-jacket",
         description:
           "Heavyweight weather protection equipped with Storm-FIT windproof and water-resistant shell. Features detachable hood, fleece-lined hand pockets, and ribbed storm cuffs.",
-        quantity: 4, // Intentionally low stock to showcase Admin Low-Stock Alerts!
+        quantity: 4,
         sold: 29,
         price: 165,
         priceAfterDiscount: 139,
@@ -437,7 +642,7 @@ const insertData = async () => {
         slug: "tiffany-18k-solid-gold-micropave-diamond-ring",
         description:
           "Handcrafted in certified 18-karat solid yellow gold with delicate micropave conflict-free natural diamonds. Designed for timeless bridal elegance or luxury layering.",
-        quantity: 3, // Low stock alert example
+        quantity: 3,
         sold: 14,
         price: 1850,
         priceAfterDiscount: 1690,
@@ -478,6 +683,7 @@ const insertData = async () => {
 
       const product = await prisma.product.create({
         data: {
+          tenantId: tid,
           title: p.title,
           slug: p.slug,
           description: p.description,
@@ -495,22 +701,68 @@ const insertData = async () => {
           ratingsQuantity: p.ratingsQuantity,
           variants: p.variants
             ? {
-                create: p.variants,
+                create: p.variants.map((v) => ({ ...v, tenantId: tid })),
               }
             : undefined,
         },
       });
       seededProducts.push(product);
     }
-    console.log(`${seededProducts.length} Products (with Variants) seeded!`.green);
 
-    // 6. Seed Historical Orders (for Analytics Charts & Verified Purchase badges)
-    const now = Date.now();
-    const dayMs = 24 * 60 * 60 * 1000;
+    // 5b. Isolated Catalog for Tenant 2 (TechVault Studio)
+    const tid2 = secondTenant.id;
+    const tvCat = await prisma.category.create({
+      data: { tenantId: tid2, name: "Studio Docks & Audio", slug: "studio-docks", image: "sv-cat-electronics.jpg" },
+    });
+    const tvBrand = await prisma.brand.create({
+      data: { tenantId: tid2, name: "TechVault Labs", slug: "techvault-labs", image: "sv-brand-apple.svg" },
+    });
+    await prisma.product.create({
+      data: {
+        tenantId: tid2,
+        title: "TechVault Quantum Thunderbolt 5 Dock",
+        slug: "techvault-quantum-thunderbolt-5-dock",
+        description: "Exclusive isolated Tenant 2 hardware product — 140W PD, dual 8K output, 10GbE.",
+        quantity: 25,
+        sold: 5,
+        price: 349,
+        priceAfterDiscount: 299,
+        colors: ["Anodized Slate"],
+        imageCover: "sv-wd-2tb-drive.jpg",
+        images: ["sv-wd-2tb-drive.jpg"],
+        categoryId: tvCat.id,
+        brandId: tvBrand.id,
+        ratingsAverage: 4.9,
+        ratingsQuantity: 1,
+      },
+    });
+    await prisma.coupon.create({
+      data: {
+        tenantId: tid2,
+        name: "VAULT15",
+        expire: new Date(now + 90 * dayMs),
+        discount: 15,
+        discountType: "percentage",
+        maxUses: 100,
+        perUserLimit: 2,
+        minOrderAmount: 50,
+        isActive: true,
+      },
+    });
+
+    console.log(`${seededProducts.length} ShopVerse products + TechVault tenant catalog seeded!`.green);
+
+    // 6. Seed Historical Orders (Tenant 1, including a B2B Org order)
     const sampleOrder1 = await prisma.order.create({
       data: {
+        tenantId: tid,
         orderNumber: "SV-2026-1001",
         userId: standardUser.id,
+        organizationId: acmeOrg.id,
+        poNumber: "PO-ACME-2026-001",
+        approvalStatus: "approved",
+        approvedById: adminUser.id,
+        approvedAt: new Date(now - 10 * dayMs),
         customerName: standardUser.name,
         customerEmail: standardUser.email,
         shippingDetails: "14 Nile Corniche, Zamalek",
@@ -521,6 +773,7 @@ const insertData = async () => {
         shippingPrice: 0,
         discountAmount: 0,
         totalOrderPrice: 1099,
+        totalOrderCents: 109900,
         currency: "USD",
         paymentMethodType: "card",
         status: "delivered",
@@ -534,6 +787,7 @@ const insertData = async () => {
         orderItems: {
           create: [
             {
+              tenantId: tid,
               productId: seededProducts[0].id,
               productTitle: seededProducts[0].title,
               productImage: seededProducts[0].imageCover,
@@ -549,6 +803,7 @@ const insertData = async () => {
 
     await prisma.order.create({
       data: {
+        tenantId: tid,
         orderNumber: "SV-2026-1002",
         userId: standardUser.id,
         customerName: standardUser.name,
@@ -561,6 +816,7 @@ const insertData = async () => {
         shippingPrice: 0,
         discountAmount: 35,
         totalOrderPrice: 314,
+        totalOrderCents: 31400,
         currency: "USD",
         paymentMethodType: "cash",
         status: "shipped",
@@ -572,6 +828,7 @@ const insertData = async () => {
         orderItems: {
           create: [
             {
+              tenantId: tid,
               productId: seededProducts[3].id,
               productTitle: seededProducts[3].title,
               productImage: seededProducts[3].imageCover,
@@ -584,10 +841,11 @@ const insertData = async () => {
       },
     });
 
-    // 7. Seed Sample Reviews (with accurate isVerifiedPurchase)
+    // 7. Seed Sample Reviews (Tenant 1)
     if (seededProducts.length > 0) {
       await prisma.review.create({
         data: {
+          tenantId: tid,
           title: "Outstanding performance and build quality!",
           ratings: 5.0,
           isVerifiedPurchase: true,
@@ -598,6 +856,7 @@ const insertData = async () => {
 
       await prisma.review.create({
         data: {
+          tenantId: tid,
           title: "Very fast shipping, authentic product and great price.",
           ratings: 5.0,
           isVerifiedPurchase: false,
@@ -607,10 +866,11 @@ const insertData = async () => {
       });
     }
 
-    // 8. Coupons (with upgraded rules)
+    // 8. Coupons (Tenant 1)
     await prisma.coupon.createMany({
       data: [
         {
+          tenantId: tid,
           name: "DISCOUNT10",
           expire: new Date(now + 60 * dayMs),
           discount: 10,
@@ -621,6 +881,7 @@ const insertData = async () => {
           isActive: true,
         },
         {
+          tenantId: tid,
           name: "WELCOME20",
           expire: new Date(now + 90 * dayMs),
           discount: 20,
@@ -632,6 +893,7 @@ const insertData = async () => {
           isActive: true,
         },
         {
+          tenantId: tid,
           name: "FLAT25",
           expire: new Date(now + 120 * dayMs),
           discount: 25,
@@ -645,10 +907,11 @@ const insertData = async () => {
       skipDuplicates: true,
     });
 
-    // 9. Persistent Welcome Notifications
+    // 9. Persistent Welcome Notifications (Tenant 1)
     await prisma.notification.createMany({
       data: [
         {
+          tenantId: tid,
           userId: standardUser.id,
           type: "order_delivered",
           title: "Order Delivered",
@@ -657,6 +920,7 @@ const insertData = async () => {
           isRead: false,
         },
         {
+          tenantId: tid,
           userId: adminUser.id,
           type: "low_stock",
           title: "Low Stock Alert",
@@ -667,8 +931,9 @@ const insertData = async () => {
       ],
     });
 
-    console.log("Full database seed completed!".green.bold);
+    console.log("Full Multi-Tenant SaaS database seed completed!".green.bold);
     if (process.argv[2] === "-i") {
+      await prisma.$disconnect();
       process.exit(0);
     }
   } catch (error) {
@@ -685,7 +950,7 @@ if (process.argv[2] === "-i") {
 } else if (process.argv[2] === "-d") {
   destroyData();
 } else if (process.argv[2] === "-r") {
-  destroyData().then(() => insertData());
+  destroyData().then(() => insertData()).then(() => prisma.$disconnect());
 }
 
 module.exports = { insertData, destroyData };

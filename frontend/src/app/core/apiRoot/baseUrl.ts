@@ -42,4 +42,9 @@ export const API_ENDPOINTS = {
   ANALYTICS: `${baseUrl}/api/v1/dashboard/analytics`,
   EXPORT: `${baseUrl}/api/v1/dashboard/export`,
   AUDIT_LOGS: `${baseUrl}/api/v1/audit-logs`,
+
+  // Multi-Tenant SaaS, Dual Stripe Billing & B2B Organizations
+  TENANTS: `${baseUrl}/api/v1/tenants`,
+  BILLING: `${baseUrl}/api/v1/billing`,
+  ORGANIZATIONS: `${baseUrl}/api/v1/organizations`,
 };

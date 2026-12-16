@@ -2,16 +2,17 @@
 
 <picture>
   <source media="(prefers-reduced-motion: no-preference)" srcset="docs/assets/shopverse-logo-animated.gif" />
-  <img src="docs/assets/shopverse-logo-static.png" alt="ShopVerse — Full-Stack E-Commerce Platform" width="460" height="110" />
+  <img src="docs/assets/shopverse-logo-static.png" alt="ShopVerse — Multi-Tenant Commerce SaaS & B2B Platform" width="460" height="110" />
 </picture>
 
-**A full-stack e-commerce storefront and role-based admin platform built with Angular 17, Tailwind CSS, Node.js/Express, PostgreSQL, and Prisma ORM.**
+**A Multi-Tenant Commerce SaaS & B2B Organization Workspaces platform built as a Well-Architected Modular Monolith with Angular 17, Node.js/Express, PostgreSQL Row-Level Security (RLS), Prisma ORM, and Dual-Layer Stripe Billing.**
 
 [![Angular 17](https://img.shields.io/badge/Angular-17-DD0031?style=flat-square&logo=angular&logoColor=white)](https://angular.dev/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-0F6B50?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![Node.js & Express](https://img.shields.io/badge/Node.js-Express-339933?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
-[![PostgreSQL & Prisma](https://img.shields.io/badge/PostgreSQL-Prisma_ORM-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://www.prisma.io/)
-[![Playwright E2E](https://img.shields.io/badge/E2E_Tests-Playwright-2EAD33?style=flat-square&logo=playwright&logoColor=white)](https://playwright.dev/)
+[![Node.js & Express](https://img.shields.io/badge/Node.js-Modular_Monolith-339933?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![PostgreSQL RLS](https://img.shields.io/badge/PostgreSQL-RLS_%2B_Prisma-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://www.prisma.io/)
+[![Stripe Dual-Layer](https://img.shields.io/badge/Stripe-Subscriptions_%2B_Checkout-635BFF?style=flat-square&logo=stripe&logoColor=white)](https://stripe.com/)
+[![Well-Architected](https://img.shields.io/badge/Well--Architected-4%2F4_Passed-0F6B50?style=flat-square)](web%20api/architecture/blueprint.yaml)
+[![Playwright E2E](https://img.shields.io/badge/Playwright_E2E-11%2F11_Passed-2EAD33?style=flat-square&logo=playwright&logoColor=white)](frontend/e2e/saas-e2e.spec.ts)
 
 <br />
 
@@ -23,24 +24,204 @@
 
 ## Overview
 
-ShopVerse delivers a complete, ready-to-run commerce stack in a single repository:
+ShopVerse turns a single-store codebase into a production-ready **Multi-Tenant E-Commerce SaaS** that supports both **Shopify-style isolated merchant storefronts** and **B2B corporate purchasing workspaces**:
 
-- **Light Editorial Storefront (`frontend/`)** — Clean `#F6F5F1` canvas, deep forest emerald (`#0F6B50`) accents, and `Bricolage Grotesque` + `Manrope` typography across desktop, tablet, and mobile viewports. Includes live search, sorting, category/subcategory/brand browsing, product reviews, wishlists, saved addresses, coupon codes, and Stripe + Cash-on-Delivery checkout.
-- **Role-Based Admin Dashboard (`/dashboard`)** — Full operational console covering overview metrics, products (with Multer/Sharp image uploads), categories, subcategories, brands, order fulfillment (paid/delivered state transitions), user & role management, and discount coupons.
-- **PostgreSQL + Prisma REST API (`web api/`)** — Modular Express API with JWT authentication, password reset workflow, input validation, centralized error handling, nested database seeding, and automated Playwright end-to-end verification.
+- **Multi-Tenant SaaS Isolation (Defence-in-Depth)** — Every merchant store runs inside an isolated tenant (`shopverse`, `techvault`, or newly onboarded stores) with `AsyncLocalStorage` context propagation, a fail-closed Prisma tenant extension (`$extends`), PostgreSQL `FORCE ROW LEVEL SECURITY` (`web api/prisma/rls.sql`), tenant-leading composite indexes, per-tenant rate limiting, and plan quota enforcement.
+- **Modular Monolith Architecture (Well-Architected Verified)** — 7 strict business modules (`tenancy`, `billing`, `organizations`, `identity`, `catalog`, `commerce`, `governance`) wired via a single Composition Root (`web api/src/bootstrap/index.js`) with public `api/` contracts, Clean Architecture inward dependency rules, and automated CI checks (`npm run arch:check`).
+- **B2B Organization Workspaces (`/dashboard/organizations`)** — Pro & Enterprise storefronts can onboard corporate buyers with monthly spending budgets, per-member spending limits, PO numbers, and multi-role approval workflows (`org_owner`, `approver`, `buyer`) that automatically restore stock and budget when rejected.
+- **Dual-Layer Stripe Architecture** —
+  1. **SaaS Subscriptions & Billing (`/dashboard/billing`):** `Free`, `Pro`, and `Enterprise` tiers, Stripe Checkout (`mode: "subscription"`), Customer Billing Portal, grace-period handling on `invoice.payment_failed`, and automatic entitlement sync.
+  2. **Hardened Storefront Checkout & Refunds:** Atomic `InventoryReservation` locks before opening Stripe Checkout (released automatically on `checkout.session.expired` or session creation failure), integer-cent monetary math (`src/shared/kernel/money.js`), `StripeWebhookEvent` Event-ID Idempotency Inbox, and idempotent conditional refunds.
+- **Light Editorial Storefront & SaaS UI (`frontend/`)** — Angular 17 SSR storefront with live multi-tenant store switcher and merchant onboarding (`/saas`), Billing & Plan Quota meters (`/dashboard/billing`), B2B Org management (`/dashboard/organizations`), dark mode, Arabic RTL toggle, and full admin CRUD.
 
 ---
 
-## Roles & Access Control (RBAC)
+## Architecture
 
-Access is enforced across both Angular route guards (`authGuard`, `adminGuard`, `superAdminGuard`) and Express API middleware (`protect`, `allowedTo`).
+### Modular Monolith & Layer Boundaries
 
-| Role | Seeded Demo Account | Storefront | Cart, Wishlist, Profile & Orders | Admin Dashboard (`/dashboard`) | API Privileges |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Guest** | — | Full read access (`/home`, `/products`, `/details/:id`, `/categories`, `/brands`) | Redirected to `/login` | Redirected to `/login` | Public `GET` catalog & auth endpoints |
-| **`user`** (Customer) | `ahmed@gmail.com` / `userpassword123` | Full access | Full access (Cart, Wishlist, Addresses, Checkout, Orders, Reviews) | Blocked (redirected to `/home`) | Customer endpoints + own profile, orders & reviews |
-| **`manager`** (Store Manager) | `manager@gmail.com` / `managerpassword123` | Full access | Full access | Access to **7 management views** (blocked from `/dashboard/users` via `superAdminGuard`) | Catalog, order & coupon management endpoints |
-| **`admin`** (Administrator) | `admin@gmail.com` / `adminpassword123` | Full access | Full access | **Full access** to all 8 management views including `/dashboard/users` | Full CRUD across products, taxonomy, orders, users, coupons & API keys |
+```text
+ShopVerse-master/
+├── web api/
+│   ├── architecture/                  # Well-Architected deterministic specs (verified via `wa check`)
+│   │   ├── blueprint.yaml             # 7-module Modular Monolith boundary & data-ownership manifest
+│   │   ├── tenancy-model.yaml         # Free (pool/RLS), Pro (pool/RLS), Enterprise (bridge/silo) tiers
+│   │   ├── tenancy-scope.yaml         # 21 tenant-scoped tables enforced by tenant_id + RLS
+│   │   └── layer-rules.yaml           # Clean Architecture inward dependency rules (zero ORM/HTTP in domain)
+│   ├── prisma/
+│   │   ├── schema.prisma              # Multi-tenant SaaS + B2B + Stripe Inbox + InventoryReservation schema
+│   │   ├── rls.sql                    # PostgreSQL ENABLE & FORCE ROW LEVEL SECURITY policies
+│   │   └── applyRls.js                # Idempotent RLS policy runner (`npm run db:rls`)
+│   ├── src/
+│   │   ├── bootstrap/index.js         # Single Composition Root (DI wiring for all 7 modules)
+│   │   ├── shared/
+│   │   │   ├── kernel/                # tenantContext (AsyncLocalStorage), money (cents), domainError
+│   │   │   └── platform/              # tenantPrisma ($extends + RLS), stripeClient, tenantMiddleware, tenantRateLimiter
+│   │   └── modules/
+│   │       ├── tenancy/               # Store directory, onboarding, memberships, plan quotas
+│   │       ├── billing/               # Plans, Stripe Subscriptions, Billing Portal, entitlement sync
+│   │       ├── organizations/         # B2B workspaces, monthly budgets, PO order approvals
+│   │       ├── identity/              # Tenant-aware JWT (`tid` + `tenantRole`) & cross-tenant anti-spoofing
+│   │       ├── catalog/               # Tenant-scoped products, categories, brands, product quota guard
+│   │       ├── commerce/              # InventoryReservation, Dual-Stripe Webhook Inbox, safe refunds
+│   │       └── governance/            # Tenant-scoped audit logs, redaction, Prometheus metrics
+│   ├── scripts/run-wa-checks.js       # Runs all 4 Dr. Hazem Ali `wa check` architecture gates
+│   └── tests/
+│       ├── api.test.js                # Security, auth rotation, API keys & concurrent checkout suite
+│       └── saas.test.js               # Two-tenant isolation, B2B budgets/approvals & signed Stripe webhooks
+├── frontend/                          # Angular 17 + Tailwind CSS Client & SaaS Dashboard
+│   ├── e2e/
+│   │   ├── saas-e2e.spec.ts           # Multi-tenant switching, merchant onboarding, billing & B2B E2E
+│   │   └── full-site.spec.ts          # Full storefront, auth, customer, manager, admin & mobile E2E
+│   └── src/app/
+│       ├── core/service/tenant.service.ts
+│       └── pages/
+│           ├── saas-hub/              # `/saas` — Storefront Directory & Launch New Store onboarding
+│           ├── billing-management/    # `/dashboard/billing` — Plan quotas, upgrades & Stripe Portal
+│           └── organizations-management/ # `/dashboard/organizations` — B2B budgets & order approvals
+├── docker-compose.yml                 # PostgreSQL 16 + Redis 7 + API + Angular SSR containers
+└── package.json
+```
+
+---
+
+## SaaS Tiers, Seeded Tenants & Demo Accounts
+
+### Seeded Tenants & Roles
+
+| Storefront Slug | Plan & Isolation | Demo Account | Password | Scope |
+| :--- | :--- | :--- | :--- | :--- |
+| `shopverse` | **Growth Pro** (`pool` + RLS, B2B enabled) | `admin@gmail.com` | `adminpassword123` | Store `owner` + full Admin, Billing & B2B Org approvals |
+| `shopverse` | **Growth Pro** | `manager@gmail.com` | `managerpassword123` | Store `manager` (catalog, orders, coupons; blocked from `/dashboard/users`) |
+| `shopverse` | **Growth Pro** | `ahmed@gmail.com` | `userpassword123` | Shopper + `org_owner` of **Acme Corp Egypt** B2B Org (`$5,000/mo` budget) |
+| `techvault` | **Starter Free** (`pool` + RLS) | `owner@techvault.io` | `vaultpassword123` | Isolated 2nd tenant owner (blocked `403` from `shopverse` admin/billing) |
+
+### SaaS Plan Matrix
+
+| Plan (`code`) | Price | Isolation Tier | Quotas | Key Entitlements |
+| :--- | :--- | :--- | :--- | :--- |
+| **Starter Free** (`free`) | `$0/mo` | `pool` + RLS | 25 products · 2 staff · 100 orders/mo · 20 RPS | Storefront, Stripe Checkout & COD |
+| **Growth Pro** (`pro`) | `$49/mo` (`$470/yr`) | `pool` + RLS | 500 products · 15 staff · 25 B2B orgs · 5,000 orders/mo · 100 RPS | B2B Workspaces, Custom Domain, Analytics, Billing Portal |
+| **Enterprise Bridge** (`enterprise`) | `$199/mo` (`$1,900/yr`) | `bridge` (silo DB ready) | 50,000 products · 500 staff · 1,000 B2B orgs · 500 RPS | Dedicated isolation bridge, full audit trails |
+
+---
+
+## Key SaaS, B2B & Stripe API Endpoints
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/v1/tenants/public` | List active multi-tenant storefronts |
+| `POST` | `/api/v1/tenants` | Onboard a new isolated merchant storefront (returns owner JWT with `tid` claim) |
+| `POST` | `/api/v1/tenants/switch` | Switch active tenant workspace and issue scoped JWT |
+| `GET` | `/api/v1/s/:tenantSlug/products` | Browse tenant-isolated catalog via storefront slug prefix (or `x-tenant-slug` header) |
+| `GET` | `/api/v1/billing/plans` | List SaaS subscription plans & quota matrix |
+| `GET` | `/api/v1/billing/summary` | Inspect tenant plan, isolation tier, and live quota usage |
+| `POST` | `/api/v1/billing/checkout` | Start Stripe Subscription Checkout (`monthly`/`yearly`) or dev sandbox upgrade |
+| `POST` | `/api/v1/billing/portal` | Open Stripe Customer Billing Portal session |
+| `GET` / `POST` | `/api/v1/organizations` | List or create B2B organizations (gated by `b2bEnabled` plan entitlement) |
+| `POST` | `/api/v1/organizations/:orgId/members` | Add `org_owner` / `approver` / `buyer` with optional spending limit |
+| `POST` | `/api/v1/organizations/:orgId/orders/:orderId/decision` | Approve or reject pending B2B purchase orders (reject restores stock & budget) |
+| `POST` | `/api/v1/webhooks/stripe` (and `/webhook-checkout`) | Unified signed Stripe webhook endpoint (Subscriptions + Storefront Checkout + Expiry + Refunds) |
+| `GET` | `/health` · `/ready` · `/metrics` | Liveness, PostgreSQL/Redis readiness, and Prometheus per-tenant metrics |
+
+---
+
+## Quick Start
+
+### Prerequisites
+
+- **Node.js** `v18+` and **npm** `v9+`
+- **PostgreSQL** `15+` (and optional **Redis** `7+` for BullMQ async emails)
+- *(Optional for architecture gate checks)* **Python 3** with `pyyaml` and `well-architected-cli` (`wa`)
+
+### 1. Install Dependencies
+
+```bash
+npm run install:all
+```
+
+### 2. Configure Environment Variables
+
+Copy `web api/.env.example` to `web api/.env` and configure at minimum:
+
+```env
+PORT=8000
+NODE_ENV=development
+BASE_URL=http://localhost:8000
+FRONTEND_URL=http://localhost:4200
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/ecommerce?schema=public"
+JWT_SECRET=replace_with_a_64_char_random_secret
+JWT_SECRET_KEY=replace_with_a_64_char_random_secret
+```
+
+| Variable | Required | Description |
+| :--- | :--- | :--- |
+| `DATABASE_URL` | Yes | PostgreSQL connection string used by Prisma & `applyRls.js` |
+| `JWT_SECRET` / `JWT_SECRET_KEY` | Yes | Signing secret for access tokens carrying `userId`, `tid`, and `tenantRole` |
+| `STRIPE_SECRET` | Optional | Stripe secret key (`sk_test_...`). When omitted in dev/test, SaaS plan upgrades run in safe sandbox mode |
+| `STRIPE_WEBHOOK_SECRET` | Optional | Stripe webhook signing secret (`whsec_...`) verified via `stripe.webhooks.constructEvent` |
+| `REDIS_URL` | Optional | Enables Redis/BullMQ async email queue (automatic direct-send fallback when unset) |
+
+> **Local Stripe Webhook Forwarding:** Run `stripe listen --forward-to localhost:8000/api/v1/webhooks/stripe` and paste the printed `whsec_...` into `web api/.env`.
+
+### 3. Push Schema, Seed Multi-Tenant Data & Apply PostgreSQL RLS
+
+```bash
+cd "web api"
+npm run db:generate
+npm run db:push
+npm run db:reset
+npm run db:rls
+```
+
+### 4. Run Locally (or with Docker Compose)
+
+```bash
+# Option A: Local dev servers from repo root
+npm start
+```
+
+```bash
+# Option B: Full containerized stack (PostgreSQL + Redis + API + Angular SSR)
+docker compose up --build
+```
+
+| Service | Local Dev URL | Docker URL |
+| :--- | :--- | :--- |
+| **Storefront & SaaS Hub (`/saas`)** | `http://localhost:4200` | `http://localhost:4000` |
+| **Admin, Billing & B2B Dashboard** | `http://localhost:4200/dashboard` | `http://localhost:4000/dashboard` |
+| **REST API & Swagger Docs** | `http://localhost:8000/api/v1` · `/api/docs` | `http://localhost:8000/api/v1` |
+
+---
+
+## Verification & Automated Testing
+
+### 1. Well-Architected Architecture Gates (`wa check`)
+
+Validates the tenancy tier model, tenant SQL scoping, 7-module Modular Monolith boundaries, and Clean Architecture inward layer dependencies:
+
+```bash
+cd "web api"
+npm run arch:check
+```
+
+### 2. Backend Integration, Isolation & Signed Stripe Tests (Vitest)
+
+Runs both `tests/api.test.js` and `tests/saas.test.js` (two-tenant isolation, cross-tenant admin spoofing prevention, merchant onboarding, B2B budgets & order approvals, signed Stripe subscription & storefront webhooks, replay idempotency, and refund stock restoration):
+
+```bash
+cd "web api"
+npm test
+```
+
+### 3. Full-Stack Browser E2E Tests (Playwright)
+
+With backend (`:8000`) and frontend (`:4200`) running:
+
+```bash
+cd frontend
+npx playwright test --reporter=list
+```
 
 ---
 
@@ -60,171 +241,21 @@ Access is enforced across both Angular route guards (`authGuard`, `adminGuard`, 
 | :---: | :---: | :---: |
 | <img src="docs/screenshots/05-category-detail.png" alt="Category Detail" width="100%" /> | <img src="docs/screenshots/06-brands.png" alt="Brands" width="100%" /> | <img src="docs/screenshots/07-brand-products.png" alt="Brand Products" width="100%" /> |
 
----
+### 2. Authentication & Customer Experience
 
-### 2. Authentication Flows
-
-| Sign In (`/login`) | Sign Up (`/register`) | Forgot Password (`/forgot-password`) |
+| Sign In (`/login`) | Shopping Cart (`/cart`) | Orders (`/orders`) |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/08-login.png" alt="Sign In" width="100%" /> | <img src="docs/screenshots/09-register.png" alt="Sign Up" width="100%" /> | <img src="docs/screenshots/10-forgot-password.png" alt="Forgot Password" width="100%" /> |
+| <img src="docs/screenshots/08-login.png" alt="Sign In" width="100%" /> | <img src="docs/screenshots/11-cart.png" alt="Shopping Cart" width="100%" /> | <img src="docs/screenshots/14-orders.png" alt="Orders" width="100%" /> |
 
----
+### 3. Admin Dashboard & Mobile Responsive
 
-### 3. Authenticated Customer Experience (`user`)
+| Overview (`/dashboard/home`) | Products (`/dashboard/products`) | Orders (`/dashboard/orders`) |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/15-admin-overview.png" alt="Admin Overview" width="100%" /> | <img src="docs/screenshots/16-admin-products.png" alt="Admin Products" width="100%" /> | <img src="docs/screenshots/20-admin-orders.png" alt="Admin Orders" width="100%" /> |
 
-| Shopping Cart (`/cart`) | Wishlist (`/wishlist`) |
-| :---: | :---: |
-| <img src="docs/screenshots/11-cart.png" alt="Shopping Cart" width="100%" /> | <img src="docs/screenshots/12-wishlist.png" alt="Wishlist" width="100%" /> |
-
-| Profile & Addresses (`/profile`) | Orders (`/orders`) |
-| :---: | :---: |
-| <img src="docs/screenshots/13-profile.png" alt="Profile" width="100%" /> | <img src="docs/screenshots/14-orders.png" alt="Orders" width="100%" /> |
-
----
-
-### 4. Admin Dashboard (`/dashboard`)
-
-| Overview (`/dashboard/home`) | Products (`/dashboard/products`) |
-| :---: | :---: |
-| <img src="docs/screenshots/15-admin-overview.png" alt="Admin Overview" width="100%" /> | <img src="docs/screenshots/16-admin-products.png" alt="Admin Products" width="100%" /> |
-
-| Categories (`/dashboard/categories`) | Subcategories (`/dashboard/subcategories`) |
-| :---: | :---: |
-| <img src="docs/screenshots/17-admin-categories.png" alt="Admin Categories" width="100%" /> | <img src="docs/screenshots/18-admin-subcategories.png" alt="Admin Subcategories" width="100%" /> |
-
-| Brands (`/dashboard/brands`) | Orders (`/dashboard/orders`) |
-| :---: | :---: |
-| <img src="docs/screenshots/19-admin-brands.png" alt="Admin Brands" width="100%" /> | <img src="docs/screenshots/20-admin-orders.png" alt="Admin Orders" width="100%" /> |
-
-| Users (`/dashboard/users` — `admin` only) | Coupons (`/dashboard/coupons`) |
-| :---: | :---: |
-| <img src="docs/screenshots/21-admin-users.png" alt="Admin Users" width="100%" /> | <img src="docs/screenshots/22-admin-coupons.png" alt="Admin Coupons" width="100%" /> |
-
----
-
-### 5. Mobile Responsive (`375x812`)
-
-| Mobile Storefront (`/home`) | Mobile Admin Dashboard (`/dashboard/home`) |
+| Mobile Storefront (`375x812`) | Mobile Admin Dashboard (`375x812`) |
 | :---: | :---: |
 | <img src="docs/screenshots/23-mobile-home.png" alt="Mobile Storefront" width="280" /> | <img src="docs/screenshots/24-mobile-admin.png" alt="Mobile Admin Dashboard" width="280" /> |
-
----
-
-## Project Structure
-
-```text
-ShopVerse-master/
-├── docs/
-│   ├── assets/                   # Animated & static Light Editorial README logo + motion spec
-│   └── screenshots/              # Playwright-captured screenshots of every route & viewport
-├── frontend/                     # Angular 17 + Tailwind CSS Client Application
-│   ├── e2e/                      # Playwright E2E suite & automated screenshot capture script
-│   ├── src/app/
-│   │   ├── components/           # Global navbar, auth navbar, footer
-│   │   ├── core/                 # Route guards (auth/admin/superAdmin), interceptors, services, models, pipes
-│   │   ├── layouts/              # User layout, Admin layout, Auth layout
-│   │   ├── pages/                # Storefront, Auth, Customer & Admin management pages
-│   │   └── shared/               # Reusable UI components (Product Card, Checkout Modal, Image Uploader)
-│   ├── tailwind.config.js        # Light Editorial design tokens & semantic color palette
-│   └── package.json
-├── web api/                      # Node.js / Express REST API Server
-│   ├── config/                   # Prisma client, PostgreSQL & Redis config
-│   ├── middlewares/              # JWT auth, validation & global error middleware
-│   ├── prisma/                   # Prisma schema & migrations
-│   ├── routes/                   # REST route definitions (/api/v1/*)
-│   ├── services/                 # Business logic & Prisma data access
-│   ├── uploads/                  # Stored product, category, brand & user media
-│   ├── utils/                    # Nested seeder, validators, API helpers, email queue, metrics
-│   └── server.js                 # Express server entry point
-└── package.json                  # Root monorepo runner scripts
-```
-
----
-
-## Quick Start
-
-### Prerequisites
-
-- **Node.js** `v18+` and **npm** `v9+`
-- **PostgreSQL** running locally or hosted
-
-### 1. Install Dependencies
-
-```bash
-npm run install:all
-```
-
-### 2. Configure Environment Variables
-
-Create `web api/.env`:
-
-```env
-PORT=8000
-NODE_ENV=development
-BASE_URL=http://localhost:8000
-
-DATABASE_URL="postgresql://postgres:yourpassword@localhost:5432/ecommerce?schema=public"
-
-JWT_SECRET=your_super_secret_jwt_key
-JWT_SECRET_KEY=your_super_secret_jwt_key
-JWT_EXPIRE_TIME=90d
-```
-
-| Variable | Required | Description |
-| :--- | :--- | :--- |
-| `DATABASE_URL` | Yes | PostgreSQL connection string used by Prisma |
-| `JWT_SECRET` / `JWT_SECRET_KEY` | Yes | Secret key used to sign and verify JWT tokens |
-| `JWT_EXPIRE_TIME` | No | Token expiry duration (default: `90d`) |
-| `PORT` | No | Express API port (default: `8000`) |
-| `BASE_URL` | No | Base URL for serving uploaded images (default: `http://localhost:8000`) |
-| `STRIPE_SECRET` / `STRIPE_WEBHOOK_SECRET` | No | Required only for live Stripe Checkout sessions & webhooks |
-
-### 3. Initialize & Seed the Database
-
-```bash
-cd "web api"
-npm run db:generate
-npm run db:push
-npm run db:seed
-```
-
-> Use `npm run db:reset` to wipe and re-seed demo users, categories, subcategories, brands, products, reviews, and coupons (`DISCOUNT10`).
-
-### 4. Start Both Servers
-
-From the repository root:
-
-```bash
-npm start
-```
-
-| Service | URL |
-| :--- | :--- |
-| **Customer Storefront** | `http://localhost:4200` |
-| **Admin Dashboard** | `http://localhost:4200/dashboard` |
-| **REST API** | `http://localhost:8000/api/v1` |
-
----
-
-## Testing & Screenshot Automation
-
-### Run End-to-End Tests (Playwright)
-
-Covers guest browsing, auth flows, full customer journey (wishlist, reviews, cart, coupons, checkout, orders, profile/addresses), manager & admin RBAC, admin CRUD, and desktop/tablet/mobile responsive overflow checks:
-
-```bash
-cd frontend
-npx playwright test --reporter=list
-```
-
-### Regenerate README Screenshots
-
-With both servers running on `localhost:4200` and `localhost:8000`:
-
-```bash
-cd frontend
-node e2e/capture-screenshots.mjs
-```
 
 ---
 

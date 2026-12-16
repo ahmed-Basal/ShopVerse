@@ -16,9 +16,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   if (typeof window !== 'undefined' && isApiRequest) {
     const token = localStorage.getItem('token');
+    const tenantSlug = localStorage.getItem('activeTenantSlug') || 'shopverse';
+    const headers: Record<string, string> = { 'x-tenant-slug': tenantSlug };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
     cloned = req.clone({
       withCredentials: true,
-      ...(token ? { setHeaders: { Authorization: `Bearer ${token}` } } : {}),
+      setHeaders: headers,
     });
   }
 
